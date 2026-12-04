@@ -1,12 +1,10 @@
 ﻿// IPC Client Test (T7: 独占进程模式)
 // 客户端视角：起 audio_server 子进程 → IPCTransport 连接 → 发事件 → 收回传
 // 验证跨进程事件链路：Play→PlayStarted / 未知Cue→Error / Stop→Stopped / 断开检测
-#include <iostream>
-#include <thread>
-#include <chrono>
+#include "DemoConsole.h"
 #include <cstring>
 #include <cmath>
-#include <cstdio>
+#include <hgl/log/Log.h>
 #include <hgl/audio/IPCTransport.h>
 #include <hgl/audio/AudioEvent.h>
 #include <hgl/time/Time.h>
@@ -19,7 +17,7 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
@@ -71,12 +69,12 @@ static bool WriteTestWav(const char *path)
 
 int main()
 {
-    std::cout << "== IPC Client Test (T7: 独占进程模式) ==" << std::endl;
+    hgl::audio::DemoOut() << "== IPC Client Test (T7: 独占进程模式) ==" << hgl::audio::DemoEndl;
 
     // 生成测试音频 + 注册到服务端
     if(!WriteTestWav("test_tone.wav"))
     {
-        std::cout << "  [FAIL] 无法生成测试音频" << std::endl;
+        hgl::audio::DemoOut() << "  [FAIL] 无法生成测试音频" << hgl::audio::DemoEndl;
         return 1;
     }
 
@@ -89,11 +87,11 @@ int main()
     si.cb=sizeof(si);
 
     char cmd[512];
-    snprintf(cmd,sizeof(cmd),"audio_server.exe ipctest");
+    strcpy_s(cmd,"audio_server.exe ipctest");
 
     if(!CreateProcessA(nullptr,cmd,nullptr,nullptr,FALSE,0,nullptr,nullptr,&si,&pi))
     {
-        std::cout << "  [FAIL] 无法启动 audio_server" << std::endl;
+        hgl::audio::DemoOut() << "  [FAIL] 无法启动 audio_server" << hgl::audio::DemoEndl;
         return 1;
     }
 
@@ -101,7 +99,7 @@ int main()
     hgl::SleepSecond(0.5);
 
     // ---- 1. 客户端连接 ----
-    std::cout << "[1] 连接服务端" << std::endl;
+    hgl::audio::DemoOut() << "[1] 连接服务端" << hgl::audio::DemoEndl;
 
     IPCTransport ipc;
     Check("ConnectClient 成功", ipc.ConnectClient(OS_TEXT("ipctest")));
@@ -110,7 +108,7 @@ int main()
     // 说明：Cue 注册是服务端进程的职责。本测试通过事件验证链路，
     // 服务端未注册任何 Cue → Play 应回传 Error(未知Cue)。
     // 真实用法：服务端启动时 LoadCues(TOML) 注册。
-    std::cout << "[2] 未知 Cue → Error（服务端无 Cue 表）" << std::endl;
+    hgl::audio::DemoOut() << "[2] 未知 Cue → Error（服务端无 Cue 表）" << hgl::audio::DemoEndl;
 
     {
         AudioEvent ev(AudioEventType::Play, CueNameHash("test_tone"), 0, 1);
@@ -135,7 +133,7 @@ int main()
     }
 
     // ---- 3. 断开：客户端退出 → 服务端检测断开 ----
-    std::cout << "[3] 断开连接" << std::endl;
+    hgl::audio::DemoOut() << "[3] 断开连接" << hgl::audio::DemoEndl;
 
     ipc.Close();
 
@@ -153,6 +151,6 @@ int main()
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 
-    std::cout << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << std::endl;
+    hgl::audio::DemoOut() << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << hgl::audio::DemoEndl;
     return failed ? 1 : 0;
 }

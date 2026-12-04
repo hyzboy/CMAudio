@@ -1,7 +1,7 @@
 ﻿// Audio Client Test (T6: DLL 模式 C API)
 // 客户端视角：只 include AudioClient.h，链接 CMP.AudioClient.dll
 // 验证：生命周期/Cue 注册/事件发送/状态回传/总线/快照/Stop
-#include <stdio.h>
+#include <hgl/log/Log.h>
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>
@@ -11,7 +11,7 @@ static int failed = 0;
 
 static void Check(const char *name, int cond)
 {
-    printf("  [%s] %s\n", cond ? "PASS" : "FAIL", name);
+    GLogInfo("  [%s] %s\n", cond ? "PASS" : "FAIL", name);
     if(!cond) ++failed;
 }
 
@@ -64,16 +64,16 @@ static int WriteTestWav(const char *path)
 
 int main()
 {
-    printf("== Audio Client Test (T6: DLL 模式 C API) ==\n");
+    GLogInfo("== Audio Client Test (T6: DLL 模式 C API) ==\n");
 
     if(!WriteTestWav("test_tone.wav"))
     {
-        printf("  [FAIL] 无法生成测试音频\n");
+        GLogInfo("  [FAIL] 无法生成测试音频\n");
         return 1;
     }
 
     // ---- 1. 生命周期 + Cue 注册 ----
-    printf("[1] 生命周期与 Cue 注册\n");
+    GLogInfo("[1] 生命周期与 Cue 注册\n");
 
     AudioClient *c = AudioClient_Create(0);
     Check("Create 成功", c != NULL);
@@ -84,7 +84,7 @@ int main()
     Check("Start 成功", AudioClient_Start(c));
 
     // ---- 2. Play → PlayStarted 回传 ----
-    printf("[2] Play → PlayStarted\n");
+    GLogInfo("[2] Play → PlayStarted\n");
 
     uint32_t seq = 1;
     Check("Play 发送成功", AudioClient_Play(c, "test_tone", seq, NULL));
@@ -103,7 +103,7 @@ int main()
     Check("processed >= 1", AudioClient_GetProcessedCount(c) >= 1);
 
     // ---- 3. 未知 Cue → Error ----
-    printf("[3] 未知 Cue → Error\n");
+    GLogInfo("[3] 未知 Cue → Error\n");
 
     seq++;
     Check("Play 未知 Cue 发送成功", AudioClient_Play(c, "nonexistent", seq, NULL));
@@ -119,7 +119,7 @@ int main()
     Check("收到 Error", got_error);
 
     // ---- 4. 总线 + 快照 ----
-    printf("[4] 总线与快照\n");
+    GLogInfo("[4] 总线与快照\n");
 
     seq++;
     Check("SetBusVolume 发送成功", AudioClient_SetBusVolume(c, AudioClientBus_SFX, 0.5f, seq));
@@ -133,7 +133,7 @@ int main()
     Check("快照无崩溃", 1);
 
     // ---- 5. Stop → Stopped ----
-    printf("[5] Stop → Stopped\n");
+    GLogInfo("[5] Stop → Stopped\n");
 
     seq++;
     Check("Stop 发送成功", AudioClient_StopInstance(c, 1, seq));
@@ -150,12 +150,12 @@ int main()
     Check("实例已清理", AudioClient_GetActiveInstanceCount(c) == 0);
 
     // ---- 6. 销毁 ----
-    printf("[6] 销毁\n");
+    GLogInfo("[6] 销毁\n");
 
     AudioClient_Stop(c);
     AudioClient_Destroy(c);
     Check("销毁完成", 1);
 
-    printf("== 结果: %s (%d failures) ==\n", failed ? "FAILED" : "ALL PASSED", failed);
+    GLogInfo("== 结果: %s (%d failures) ==\n", failed ? "FAILED" : "ALL PASSED", failed);
     return failed ? 1 : 0;
 }

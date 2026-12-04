@@ -1,6 +1,6 @@
 ﻿// AudioSessionPolicy Test
 // 验证移动平台音频会话策略抽象（桌面实现，纯逻辑，无需 OpenAL）
-#include <iostream>
+#include "DemoConsole.h"
 #include <hgl/audio/AudioSessionPolicy.h>
 
 using namespace hgl::audio;
@@ -9,14 +9,14 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 int main()
 {
-    std::cout << "AudioSessionPolicy Test" << std::endl;
-    std::cout << "=======================" << std::endl;
+    hgl::audio::DemoOut() << "AudioSessionPolicy Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "=======================" << hgl::audio::DemoEndl;
 
     // 1. 桌面默认实现状态机
     DesktopSessionPolicy policy;
@@ -48,13 +48,13 @@ int main()
         delete p;
     }
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

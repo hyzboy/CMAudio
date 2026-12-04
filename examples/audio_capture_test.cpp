@@ -1,6 +1,6 @@
 ﻿// AudioCapture Test
 // 验证录音封装（依赖录音设备；无设备时优雅跳过）
-#include <iostream>
+#include "DemoConsole.h"
 #include <hgl/platform/Platform.h>
 #include <hgl/audio/AudioCapture.h>
 #include <hgl/audio/OpenAL.h>
@@ -12,14 +12,14 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 int main()
 {
-    std::cout << "AudioCapture Test" << std::endl;
-    std::cout << "=================" << std::endl;
+    hgl::audio::DemoOut() << "AudioCapture Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "=================" << hgl::audio::DemoEndl;
 
     // 初始化 OpenAL 驱动（加载 alcCapture 系列函数指针，无需播放设备）
     const bool al_ready = openal::InitOpenALDriver(nullptr);
@@ -27,7 +27,7 @@ int main()
 
     if(!al_ready)
     {
-        std::cout << std::endl << "OpenAL 驱动不可用" << std::endl;
+        hgl::audio::DemoOut() << hgl::audio::DemoEndl << "OpenAL 驱动不可用" << hgl::audio::DemoEndl;
         return 1;
     }
 
@@ -39,8 +39,8 @@ int main()
 
     if(!opened)
     {
-        std::cout << "  (环境无录音设备，跳过录音功能测试)" << std::endl;
-        std::cout << "  跳过（无录音设备）" << std::endl;
+        hgl::audio::DemoOut() << "  (环境无录音设备，跳过录音功能测试)" << hgl::audio::DemoEndl;
+        hgl::audio::DemoOut() << "  跳过（无录音设备）" << hgl::audio::DemoEndl;
         openal::CloseOpenAL();
         return 0;
     }
@@ -64,13 +64,13 @@ int main()
 
     openal::CloseOpenAL();
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

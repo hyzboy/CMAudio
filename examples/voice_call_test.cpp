@@ -1,10 +1,10 @@
 ﻿// Voice Call Test (P3)
 // 验证通话链：JitterBuffer（乱序/丢包/迟到）+ VoiceCall（预处理→Opus 编码→抖动→解码 环回）
 // 需要 CMP.Audio.Opus.dll 在运行目录
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
-#include <vector>
-#include <random>
+#include <hgl/type/ValueArray.h>
+#include "DemoRandom.h"
 #include <hgl/audio/JitterBuffer.h>
 #include <hgl/audio/VoiceCall.h>
 #include <hgl/audio/AudioAnalysis.h>
@@ -18,21 +18,21 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
-static void GenSine(std::vector<float> &out, float freq, float amp, int count, float sr, float &phase)
+static void GenSine(hgl::ValueArray<float> &out, float freq, float amp, int count, float sr, float &phase)
 {
-    out.resize(count);
+    hgl::audio::ResizeZero(out, count);
     for(int i = 0; i < count; i++)
     {
         out[i] = amp * std::sin(2.0f * PI * freq * phase / sr);
@@ -47,12 +47,13 @@ static float DominantFreq(const float *samples, int count, float sr)
     while(nfft < count)
         nfft <<= 1;
 
-    std::vector<float> mag(nfft / 2 + 1);
-    if(!ComputeMagnitudeSpectrum(samples, count, mag.data(), (int)mag.size()))
+    hgl::ValueArray<float> mag;
+    mag.Resize(nfft / 2 + 1);
+    if(!ComputeMagnitudeSpectrum(samples, count, mag.GetData(), (int)mag.GetCount()))
         return -1.0f;
 
     int best = 0;
-    for(int i = 1; i < (int)mag.size(); i++)
+    for(int i = 1; i < (int)mag.GetCount(); i++)
         if(mag[i] > mag[best])
             best = i;
 
@@ -61,13 +62,13 @@ static float DominantFreq(const float *samples, int count, float sr)
 
 int main()
 {
-    std::cout << "== Voice Call Test (P3: 通话链环回) ==" << std::endl;
+    hgl::audio::DemoOut() << "== Voice Call Test (P3: 通话链环回) ==" << hgl::audio::DemoEndl;
 
     const uint sr = 16000;
     const uint frame_samples = 320;     // 20ms @16k
 
     // ---- 1. JitterBuffer：乱序重排 / 迟到丢弃 / 丢包 / 上限 ----
-    std::cout << "[1] JitterBuffer" << std::endl;
+    hgl::audio::DemoOut() << "[1] JitterBuffer" << hgl::audio::DemoEndl;
     {
         JitterBuffer jb;
         jb.SetMaxBuffered(5);
@@ -109,47 +110,50 @@ int main()
     }
 
     // ---- 2. VoiceCall 环回（无丢包）：主频保持 + 时长精确 ----
-    std::cout << "[2] VoiceCall 环回（无丢包）" << std::endl;
+    hgl::audio::DemoOut() << "[2] VoiceCall 环回（无丢包）" << hgl::audio::DemoEndl;
     {
         VoiceCall call;
         Check("Start(Opus) 成功", call.Start(OS_TEXT("Opus"), sr, 1, 32000, 20));
 
         const int total_frames = 50;    // 1 秒
         float phase = 0.0f;
-        std::vector<float> pcm;
+        hgl::ValueArray<float> pcm;
         GenSine(pcm, 440.0f, 0.5f, total_frames * frame_samples, (float)sr, phase);
 
         // 先发 10 帧静音建立 NS 噪声底（Send+Receive 交替，模拟实时通话节奏）
-        std::vector<float> silence(frame_samples, 0.0001f);
-        std::vector<float> discard(frame_samples);
+        hgl::ValueArray<float> silence;
+        hgl::audio::ResizeFill(silence, frame_samples, 0.0001f);
+        hgl::ValueArray<float> discard;
+        discard.Resize(frame_samples);
         for(int f=0;f<10;f++)
         {
-            call.Send(silence.data(), frame_samples);
-            call.Receive(discard.data(), frame_samples);
+            call.Send(silence.GetData(), frame_samples);
+            call.Receive(discard.GetData(), frame_samples);
         }
 
         // 再发语音帧（Send+Receive 交替）
         bool any_speech=false;
-        std::vector<float> out(total_frames * frame_samples);
+        hgl::ValueArray<float> out;
+        out.Resize(total_frames * frame_samples);
         for(int f=0;f<total_frames;f++)
         {
-            if(call.Send(pcm.data()+f*frame_samples, frame_samples))
+            if(call.Send(pcm.GetData()+f*frame_samples, frame_samples))
                 any_speech=true;
-            call.Receive(out.data()+f*frame_samples, frame_samples);
+            call.Receive(out.GetData()+f*frame_samples, frame_samples);
         }
 
         Check("VAD 检出语音", any_speech);
 
-        const float freq_out = DominantFreq(out.data(), (int)out.size(), (float)sr);
+        const float freq_out = DominantFreq(out.GetData(), (int)out.GetCount(), (float)sr);
         CheckNear("环回主频 = 440Hz", freq_out, 440.0f, 2.0f);
 
-        Check("输出非静音", ComputeRMS(out.data(), (int)out.size()) > 0.1f);
+        Check("输出非静音", ComputeRMS(out.GetData(), (int)out.GetCount()) > 0.1f);
 
         call.Stop();
     }
 
     // ---- 3. VoiceCall 环回（10% 丢包）：主频保持（PLC 隐藏）----
-    std::cout << "[3] VoiceCall 环回（10% 丢包）" << std::endl;
+    hgl::audio::DemoOut() << "[3] VoiceCall 环回（10% 丢包）" << hgl::audio::DemoEndl;
     {
         VoiceCall call;
         Check("Start(Opus) 成功", call.Start(OS_TEXT("Opus"), sr, 1, 32000, 20));
@@ -157,77 +161,86 @@ int main()
 
         const int total_frames = 100;   // 2 秒（丢包 10 帧）
         float phase = 0.0f;
-        std::vector<float> pcm;
+        hgl::ValueArray<float> pcm;
         GenSine(pcm, 440.0f, 0.5f, total_frames * frame_samples, (float)sr, phase);
 
-        std::vector<float> silence(frame_samples, 0.0001f);
-        std::vector<float> discard(frame_samples);
+        hgl::ValueArray<float> silence;
+        hgl::audio::ResizeFill(silence, frame_samples, 0.0001f);
+        hgl::ValueArray<float> discard;
+        discard.Resize(frame_samples);
         for(int f=0;f<10;f++)
         {
-            call.Send(silence.data(), frame_samples);
-            call.Receive(discard.data(), frame_samples);
+            call.Send(silence.GetData(), frame_samples);
+            call.Receive(discard.GetData(), frame_samples);
         }
 
-        std::vector<float> out(total_frames * frame_samples);
+        hgl::ValueArray<float> out;
+        out.Resize(total_frames * frame_samples);
         for(int f=0;f<total_frames;f++)
         {
-            call.Send(pcm.data()+f*frame_samples, frame_samples);
-            call.Receive(out.data()+f*frame_samples, frame_samples);
+            call.Send(pcm.GetData()+f*frame_samples, frame_samples);
+            call.Receive(out.GetData()+f*frame_samples, frame_samples);
         }
 
-        const float freq_out = DominantFreq(out.data(), (int)out.size(), (float)sr);
+        const float freq_out = DominantFreq(out.GetData(), (int)out.GetCount(), (float)sr);
         CheckNear("丢包环回主频仍 ≈ 440Hz", freq_out, 440.0f, 3.0f);
 
-        Check("丢包后输出非静音", ComputeRMS(out.data(), (int)out.size()) > 0.1f);
+        Check("丢包后输出非静音", ComputeRMS(out.GetData(), (int)out.GetCount()) > 0.1f);
 
         call.Stop();
     }
 
     // ---- 4. VoiceCall 全链：NS 生效（噪声输入 → 输出更干净）----
-    std::cout << "[4] 全链降噪效果" << std::endl;
+    hgl::audio::DemoOut() << "[4] 全链降噪效果" << hgl::audio::DemoEndl;
     {
         VoiceCall call;
         Check("Start(Opus) 成功", call.Start(OS_TEXT("Opus"), sr, 1, 32000, 20));
 
-        std::mt19937 rng(7);
-        std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+        hgl::audio::DemoRandom rng(7);
+        hgl::audio::DemoUniform dist(-1.0f, 1.0f);
 
         // 纯噪声 20 帧（NS 噪声底预热）
-        std::vector<float> noise(frame_samples);
-        std::vector<float> discard(frame_samples);
+        hgl::ValueArray<float> noise;
+        noise.Resize(frame_samples);
+        hgl::ValueArray<float> discard;
+        discard.Resize(frame_samples);
         for(int f=0;f<20;f++)
         {
             for(uint i=0;i<frame_samples;i++)
                 noise[i]=dist(rng)*0.1f;
-            call.Send(noise.data(), frame_samples);
-            call.Receive(discard.data(), frame_samples);
+            call.Send(noise.GetData(), frame_samples);
+            call.Receive(discard.GetData(), frame_samples);
         }
 
         // 语音+噪声 50 帧
         const int total_frames=50;
         float phase=0.0f;
-        std::vector<float> voice;
+        hgl::ValueArray<float> voice;
         GenSine(voice, 440.0f, 0.5f, total_frames*frame_samples, (float)sr, phase);
 
-        std::vector<float> noisy(total_frames*frame_samples);
+        hgl::ValueArray<float> noisy;
+        noisy.Resize(total_frames*frame_samples);
         for(int i=0;i<total_frames*frame_samples;i++)
             noisy[i]=voice[i]+dist(rng)*0.1f;
 
-        std::vector<float> out(total_frames*frame_samples);
+        hgl::ValueArray<float> out;
+        out.Resize(total_frames*frame_samples);
         for(int f=0;f<total_frames;f++)
         {
-            call.Send(noisy.data()+f*frame_samples, frame_samples);
-            call.Receive(out.data()+f*frame_samples, frame_samples);
+            call.Send(noisy.GetData()+f*frame_samples, frame_samples);
+            call.Receive(out.GetData()+f*frame_samples, frame_samples);
         }
 
-        const float freq_out = DominantFreq(out.data(), (int)out.size(), (float)sr);
+        const float freq_out = DominantFreq(out.GetData(), (int)out.GetCount(), (float)sr);
         CheckNear("噪声环境下环回主频 = 440Hz", freq_out, 440.0f, 2.0f);
 
         // 2-8kHz 高频噪声带能量应显著低于原始混合信号
         const int fft_n = 16384;
-        std::vector<float> mag_in(fft_n/2+1), mag_out(fft_n/2+1);
-        ComputeMagnitudeSpectrum(noisy.data(), (int)noisy.size(), mag_in.data(), (int)mag_in.size());
-        ComputeMagnitudeSpectrum(out.data(), (int)out.size(), mag_out.data(), (int)mag_out.size());
+        hgl::ValueArray<float> mag_in, mag_out;
+        mag_in.Resize(fft_n/2+1);
+        mag_out.Resize(fft_n/2+1);
+        ComputeMagnitudeSpectrum(noisy.GetData(), (int)noisy.GetCount(), mag_in.GetData(), (int)mag_in.GetCount());
+        ComputeMagnitudeSpectrum(out.GetData(), (int)out.GetCount(), mag_out.GetData(), (int)mag_out.GetCount());
 
         float nb=0, na=0;
         for(int b=2048;b<8192;b++)
@@ -240,6 +253,6 @@ int main()
         call.Stop();
     }
 
-    std::cout << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << std::endl;
+    hgl::audio::DemoOut() << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << hgl::audio::DemoEndl;
     return failed ? 1 : 0;
 }
