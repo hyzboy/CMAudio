@@ -2,7 +2,7 @@
 // Writes mono PCM audio data to WAV files
 #pragma once
 
-#include <cstdio>
+#include <hgl/log/Log.h>
 #include <cstdint>
 #include <cstring>
 #include <hgl/audio/OpenAL.h>

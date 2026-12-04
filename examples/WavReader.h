@@ -2,7 +2,7 @@
 // Reads WAV files into memory (self-contained RIFF parser)
 #pragma once
 
-#include <cstdio>
+#include <hgl/log/Log.h>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>

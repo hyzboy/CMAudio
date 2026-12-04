@@ -1,14 +1,16 @@
 ﻿// AudioMixerScene TOML Configuration Parser
 // Simple TOML parser for AudioMixerScene multi-source mixing configuration
+// 全部使用 HGL 基础库：AnsiString / ManagedArray / ValueArray / io::FileInputStream
 #pragma once
 
-#include <string>
-#include <vector>
-#include <map>
-#include <fstream>
-#include <sstream>
-#include <hgl/audio/AudioMixerScene.h>
+#include <hgl/type/String.h>
 #include <hgl/type/StringList.h>
+#include <hgl/type/ValueArray.h>
+#include <hgl/type/ManagedArray.h>
+#include <hgl/io/FileInputStream.h>
+#include <hgl/utf.h>
+#include <hgl/audio/AudioMixerScene.h>
+#include "DemoConsole.h"
 
 namespace hgl
 {
@@ -33,8 +35,8 @@ namespace hgl
 
             struct SourceConfig
             {
-                std::string name;
-                std::string wavFile;
+                AnsiString name;
+                AnsiString wavFile;
                 uint min_count = 1;
                 uint max_count = 1;
                 float min_interval = 0.0f;
@@ -45,7 +47,8 @@ namespace hgl
                 float max_pitch = 1.0f;
             };
 
-            std::vector<SourceConfig> sources;
+            // SourceConfig 含 AnsiString（非平凡可拷贝类型），故用托管指针数组
+            hgl::ManagedArray<SourceConfig> sources;
             float duration = 10.0f;
         };
 
@@ -55,30 +58,32 @@ namespace hgl
         class AudioMixerSceneConfig
         {
         private:
-            static std::string Trim(const std::string& str)
+            static AnsiString Trim(const AnsiString& str)
             {
-                size_t first = str.find_first_not_of(" \t\r\n");
-                if (first == std::string::npos) return "";
-                size_t last = str.find_last_not_of(" \t\r\n");
-                return str.substr(first, last - first + 1);
+                return str.Trim();
             }
 
-            static std::string UnquoteString(const std::string& str)
+            static AnsiString UnquoteString(const AnsiString& str)
             {
-                std::string s = Trim(str);
-                if (s.length() >= 2 && s[0] == '"' && s[s.length()-1] == '"')
-                    return s.substr(1, s.length() - 2);
+                const AnsiString s = Trim(str);
+                const int len = s.Length();
+                if (len >= 2 && s[0] == '"' && s[len - 1] == '"')
+                    return s.SubString(1, len - 2);
                 return s;
             }
 
-            static int ParseInt(const std::string& value)
+            static int ParseInt(const AnsiString& value)
             {
-                return std::stoi(Trim(value));
+                int result = 0;
+                Trim(value).ToInt(result);
+                return result;
             }
 
-            static float ParseFloat(const std::string& value)
+            static float ParseFloat(const AnsiString& value)
             {
-                return std::stof(Trim(value));
+                float result = 0.0f;
+                Trim(value).ToFloat(result);
+                return result;
             }
 
         public:
@@ -90,63 +95,86 @@ namespace hgl
              */
             static bool Load(const char* filename, SceneConfigData& config)
             {
-                std::ifstream file(filename);
-                if (!file.is_open())
+                io::OpenFileInputStream file(ToOSString(filename));
+                if (!file)
                 {
-                    std::cerr << "Error: Cannot open " << filename << std::endl;
+                    hgl::audio::DemoErr() << "Error: Cannot open " << filename << hgl::audio::DemoEndl;
                     return false;
                 }
 
-                std::string line;
-                std::string currentSection;
-                SceneConfigData::SourceConfig currentSource;
+                const int64 file_size = file->GetSize();
+                if (file_size <= 0)
+                    return false;
+
+                hgl::ValueArray<char> raw;
+                raw.Resize((int)file_size + 1);
+
+                const int64 read_bytes = file->Read(raw.GetData(), file_size);
+                if (read_bytes <= 0)
+                    return false;
+
+                const char* text = raw.GetData();
+                const int total = (int)read_bytes;
+
+                // 跳过 UTF-8 BOM
+                int pos = (total >= 3 && (unsigned char)text[0] == 0xEF
+                           && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF) ? 3 : 0;
+
+                AnsiString line;
+                AnsiString currentSection;
+                SceneConfigData::SourceConfig* currentSource = nullptr;
                 bool inSourceSection = false;
 
-                while (std::getline(file, line))
+                while (pos <= total)
                 {
+                    int nl = -1;
+                    for (int i = pos; i < total; ++i)
+                    {
+                        if (text[i] == '\n') { nl = i; break; }
+                    }
+
+                    line = AnsiString(text + pos, ((nl < 0) ? total : nl) - pos);
+                    pos = (nl < 0) ? (total + 1) : (nl + 1);
+
                     line = Trim(line);
 
                     // Skip empty lines and comments
-                    if (line.empty() || line[0] == '#')
+                    if (line.IsEmpty() || line[0] == '#')
                         continue;
 
                     // Section header
-                    if (line[0] == '[' && line[line.length()-1] == ']')
+                    const int line_len = line.Length();
+                    if (line[0] == '[' && line[line_len - 1] == ']')
                     {
-                        // Save previous source if we were in a source section
-                        if (inSourceSection)
-                        {
-                            config.sources.push_back(currentSource);
-                            currentSource = SceneConfigData::SourceConfig();
-                        }
-
-                        currentSection = line.substr(1, line.length() - 2);
-                        inSourceSection = (currentSection.find("source.") == 0);
+                        currentSource = nullptr;
+                        currentSection = line.SubString(1, line_len - 2);
+                        inSourceSection = currentSection.StartsWith("source.");
 
                         if (inSourceSection)
                         {
                             // Extract source name from section like [source.car]
-                            currentSource.name = currentSection.substr(7); // Skip "source."
+                            currentSource = config.sources.Create();
+                            currentSource->name = currentSection.SubString(7); // Skip "source."
                         }
                         continue;
                     }
 
                     // Key-value pair
-                    size_t eqPos = line.find('=');
-                    if (eqPos == std::string::npos)
+                    const int eqPos = line.FindChar('=');
+                    if (eqPos < 0)
                         continue;
 
-                    std::string key = Trim(line.substr(0, eqPos));
-                    std::string value = Trim(line.substr(eqPos + 1));
+                    const AnsiString key = Trim(line.SubString(0, eqPos));
+                    const AnsiString value = Trim(line.SubString(eqPos + 1));
 
                     // Parse based on current section
                     if (currentSection == "output")
                     {
                         if (key == "sample_rate")
-                            config.output.info.sample_rate = ParseInt(value);
+                            config.output.info.sample_rate = (uint)ParseInt(value);
                         else if (key == "format")
                         {
-                            std::string fmt = UnquoteString(value);
+                            const AnsiString fmt = UnquoteString(value);
                             if (fmt == "MONO16")
                             {
                                 config.output.info.channels = 1;
@@ -166,36 +194,30 @@ namespace hgl
                         if (key == "duration")
                             config.duration = ParseFloat(value);
                     }
-                    else if (inSourceSection)
+                    else if (inSourceSection && currentSource)
                     {
                         if (key == "wav_file")
-                            currentSource.wavFile = UnquoteString(value);
+                            currentSource->wavFile = UnquoteString(value);
                         else if (key == "min_count")
-                            currentSource.min_count = ParseInt(value);
+                            currentSource->min_count = (uint)ParseInt(value);
                         else if (key == "max_count")
-                            currentSource.max_count = ParseInt(value);
+                            currentSource->max_count = (uint)ParseInt(value);
                         else if (key == "min_interval")
-                            currentSource.min_interval = ParseFloat(value);
+                            currentSource->min_interval = ParseFloat(value);
                         else if (key == "max_interval")
-                            currentSource.max_interval = ParseFloat(value);
+                            currentSource->max_interval = ParseFloat(value);
                         else if (key == "min_volume")
-                            currentSource.min_volume = ParseFloat(value);
+                            currentSource->min_volume = ParseFloat(value);
                         else if (key == "max_volume")
-                            currentSource.max_volume = ParseFloat(value);
+                            currentSource->max_volume = ParseFloat(value);
                         else if (key == "min_pitch")
-                            currentSource.min_pitch = ParseFloat(value);
+                            currentSource->min_pitch = ParseFloat(value);
                         else if (key == "max_pitch")
-                            currentSource.max_pitch = ParseFloat(value);
+                            currentSource->max_pitch = ParseFloat(value);
                     }
                 }
 
-                // Save last source
-                if (inSourceSection)
-                {
-                    config.sources.push_back(currentSource);
-                }
-
-                file.close();
+                // sources 由 ManagedArray 托管，Create() 时已按出现顺序入库
                 return true;
             }
         };
