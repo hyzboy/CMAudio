@@ -19,7 +19,9 @@
 #include <hgl/io/MemoryInputStream.h>
 #include <hgl/CoreType.h>
 #include <hgl/type/String.h>
+#include <hgl/type/ValueArray.h>
 
+#include <algorithm>
 #include <cstring>
 
 using namespace hgl;
@@ -30,6 +32,21 @@ using hgl::io::MemoryInputStream;
 
 namespace
 {
+    // QString → OSString：经 toWCharArray 写入缓冲区后构造，避免使用 std::wstring
+    OSString QtToOSString(const QString &s)
+    {
+        if(s.isEmpty())
+            return OSString();
+
+        ValueArray<wchar_t> buf;
+        buf.Resize(static_cast<int>(s.size()) + 1);
+
+        const int n = s.toWCharArray(buf.GetData());
+        buf[n] = 0;
+
+        return OSString(buf.GetData(), n);
+    }
+
     const char *FileTypeName(AudioFileType type)
     {
         switch(type)
@@ -228,8 +245,7 @@ void MainWindow::OnImportFiles()
 
         // 按扩展名探测格式
         const QString ext = QFileInfo(path).suffix().toLower();
-        const std::wstring ext_w = ext.toStdWString();
-        const OSString os_ext = OSString(ext_w.c_str());
+        const OSString os_ext = QtToOSString(ext);
         const AudioFileType type = CheckAudioExtName(os_ext.c_str());
 
         if(type == AudioFileType::None)
@@ -281,7 +297,7 @@ void MainWindow::OnRemove()
 
     StopPreview();
 
-    std::sort(rows.begin(), rows.end(), std::greater<int>());
+    std::sort(rows.begin(), rows.end(), [](int a, int b) { return a > b; });
 
     for(int row : rows)
     {
@@ -374,11 +390,11 @@ void MainWindow::OnExport()
 
     for(const EntryItem &e : entries)
     {
-        const std::wstring name_w  = e.name.toStdWString();
-        const std::wstring group_w = e.group.toStdWString();
+        const OSString name  = QtToOSString(e.name);
+        const OSString group = QtToOSString(e.group);
 
-        if(!writer.AddEntry(OSString(name_w.c_str()),
-                            OSString(group_w.c_str()),
+        if(!writer.AddEntry(name,
+                            group,
                             e.file_type,
                             e.loop,
                             e.gain,
@@ -391,8 +407,7 @@ void MainWindow::OnExport()
         }
     }
 
-    const std::wstring path_w = filename.toStdWString();
-    const OSString out_path(path_w.c_str());
+    const OSString out_path = QtToOSString(filename);
 
     if(!writer.Write(out_path))
     {

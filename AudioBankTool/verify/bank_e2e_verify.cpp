@@ -5,12 +5,15 @@
 #include <hgl/audio/OpenAL.h>
 #include "../../src/AudioDecode.h"
 #include <hgl/io/MemoryInputStream.h>
+#include <hgl/io/FileInputStream.h>
+#include <hgl/io/FileOutputStream.h>
+#include <hgl/type/ValueArray.h>
 #include <hgl/CoreType.h>
 #include <hgl/type/String.h>
+#include <hgl/log/Log.h>
 
-#include <cstdio>
+#include <cmath>
 #include <cstring>
-#include <cstdint>
 
 using namespace hgl;
 using hgl::audio::AudioBank;
@@ -24,95 +27,94 @@ namespace
 
     void Check(bool cond,const char *name)
     {
-        std::printf("  [%s] %s\n",cond?"PASS":"FAIL",name);
-        std::fflush(stdout);
+        GLogInfo(u8"  [%s] %s",cond?"PASS":"FAIL",name);
         if(!cond)failures++;
     }
 
     // 生成 1 秒 440Hz 16bit 单声道正弦 WAV 到文件
-    bool GenerateSineWav(const char *path)
+    bool GenerateSineWav(const OSString &path)
     {
         constexpr int sample_rate=44100;
         constexpr int seconds=1;
         constexpr int samples=sample_rate*seconds;
         constexpr int data_size=samples*2;
 
-        FILE *f=fopen(path,"wb");
-        if(!f)return false;
+        hgl::io::OpenFileOutputStream fos(path,FileOpenMode::CreateTrunc);
+        if(!fos)return false;
+
+        auto WritePOD=[&](const void *p,int n){fos->Write(p,n);};
 
         // RIFF 头
-        fwrite("RIFF",1,4,f);
-        uint32_t riff_size=36+data_size;
-        fwrite(&riff_size,4,1,f);
-        fwrite("WAVE",1,4,f);
-        fwrite("fmt ",1,4,f);
-        uint32_t fmt_size=16;
-        fwrite(&fmt_size,4,1,f);
-        uint16_t audio_format=1, channels=1;
-        fwrite(&audio_format,2,1,f);
-        fwrite(&channels,2,1,f);
-        uint32_t rate=sample_rate, byte_rate=sample_rate*2;
-        fwrite(&rate,4,1,f);
-        fwrite(&byte_rate,4,1,f);
-        uint16_t block_align=2, bits=16;
-        fwrite(&block_align,2,1,f);
-        fwrite(&bits,2,1,f);
-        fwrite("data",1,4,f);
-        uint32_t ds=data_size;
-        fwrite(&ds,4,1,f);
+        WritePOD("RIFF",4);
+        uint32 riff_size=36+data_size;
+        WritePOD(&riff_size,4);
+        WritePOD("WAVE",4);
+        WritePOD("fmt ",4);
+        uint32 fmt_size=16;
+        WritePOD(&fmt_size,4);
+        uint16 audio_format=1, channels=1;
+        WritePOD(&audio_format,2);
+        WritePOD(&channels,2);
+        uint32 rate=sample_rate, byte_rate=sample_rate*2;
+        WritePOD(&rate,4);
+        WritePOD(&byte_rate,4);
+        uint16 block_align=2, bits=16;
+        WritePOD(&block_align,2);
+        WritePOD(&bits,2);
+        WritePOD("data",4);
+        uint32 ds=data_size;
+        WritePOD(&ds,4);
 
         // 正弦 PCM
+        ValueArray<int16> pcm;
+        pcm.Resize(samples);
         for(int i=0;i<samples;i++)
         {
             const double t=double(i)/sample_rate;
-            const int16_t v=static_cast<int16_t>(32767*0.5*sin(2.0*3.14159265358979*440.0*t));
-            fwrite(&v,2,1,f);
+            pcm[i]=static_cast<int16>(32767*0.5*sin(2.0*3.14159265358979*440.0*t));
         }
+        WritePOD(pcm.GetData(),data_size);
 
-        fclose(f);
         return true;
     }
 }//namespace
 
 int main(int,char **)
 {
-    std::printf("== AudioBank 端到端验证（真实 WAV → 打包 → 读回 → 播放）==\n");
+    GLogInfo(u8"== AudioBank 端到端验证（真实 WAV → 打包 → 读回 → 播放）==");
 
-    const char *wav_path="e2e_tone.wav";
-    const char *bank_path="e2e_test.bank";
+    const OSString wav_path=OS_TEXT("e2e_tone.wav");
+    const OSString bank_path=OS_TEXT("e2e_test.bank");
 
     // 1. 生成真实 WAV
     Check(GenerateSineWav(wav_path),"生成 440Hz 正弦 WAV");
 
     // 2. 读入内存
-    FILE *f=fopen(wav_path,"rb");
-    Check(f!=nullptr,"打开 WAV");
-    if(!f)return 1;
+    hgl::io::OpenFileInputStream fis(wav_path);
+    Check(!!fis,"打开 WAV");
+    if(!fis)return 1;
 
-    fseek(f,0,SEEK_END);
-    const long wav_size=ftell(f);
-    fseek(f,0,SEEK_SET);
-
-    uint8_t *wav_data=new uint8_t[wav_size];
-    const size_t rd=fread(wav_data,1,wav_size,f);
-    fclose(f);
-    Check(rd==static_cast<size_t>(wav_size),"读取 WAV 完整");
+    const int64 wav_size=fis->GetSize();
+    ValueArray<uint8> wav_data;
+    wav_data.Resize(static_cast<int>(wav_size));
+    const int64 rd=fis->Read(wav_data.GetData(),wav_size);
+    fis->Close();
+    Check(rd==wav_size,"读取 WAV 完整");
 
     // 3. AudioBankWriter 打包
     {
         AudioBankWriter writer;
 
-        Check(writer.AddEntry(OS_TEXT("sine_440"),OS_TEXT("test"),AudioFileType::Wav,false,0.9f,wav_data,wav_size),
+        Check(writer.AddEntry(OS_TEXT("sine_440"),OS_TEXT("test"),AudioFileType::Wav,false,0.9f,wav_data.GetData(),static_cast<uint64>(wav_size)),
               "AddEntry 真实 WAV");
 
-        const OSString out_path=OS_TEXT("e2e_test.bank");
-        Check(writer.Write(out_path),"写入 .bank");
+        Check(writer.Write(bank_path),"写入 .bank");
         Check(writer.GetEntryCount()==1,"条目数==1");
     }
 
     // 4. AudioBank 读回
     AudioBank bank;
-    Check(bank.Load(OS_TEXT("e2e_test.bank")),"Load .bank");
+    Check(bank.Load(bank_path),"Load .bank");
 
     const hgl::audio::AudioBankEntry *entry=bank.FindEntry(OS_TEXT("sine_440"));
     Check(entry!=nullptr,"FindEntry sine_440");
@@ -129,42 +131,40 @@ int main(int,char **)
         Check(entry->data_size==static_cast<uint64>(wav_size),"data_size==原始 WAV 大小");
 
         if(bank_data)
-            Check(memcmp(bank_data,wav_data,wav_size)==0,"bank 数据与原始 WAV 字节一致");
+            Check(memcmp(bank_data,wav_data.GetData(),static_cast<size_t>(wav_size))==0,"bank 数据与原始 WAV 字节一致");
     }
 
     // 5. AudioPlayer 从 bank 内存数据播放（null 后端，无需音频设备）
     {
         Check(openal::InitOpenAL(nullptr,"null",false,false),"InitOpenAL null 后端");
-        std::printf("  [info] InitOpenAL 完成\n"); std::fflush(stdout);
+        GLogInfo(u8"  [info] InitOpenAL 完成");
 
         // 5a. 先手动测解码插件加载链路（定位 Load 崩溃点）
         {
-            std::printf("  [info] alGenSources=%p alGenBuffers=%p\n",
-                        (void*)openal::alGenSources,(void*)openal::alGenBuffers);
-            std::fflush(stdout);
+            GLogInfo(u8"  [info] alGenSources=%p alGenBuffers=%p",
+                     (void*)openal::alGenSources,(void*)openal::alGenBuffers);
 
             hgl::audio::AudioPlugInInterface dec{};
             const bool got=hgl::audio::GetAudioInterface(OS_TEXT("Wav"),&dec,nullptr);
             Check(got,"GetAudioInterface 手动加载 Wav 插件");
 
-            std::printf("  [info] dec.Open=%p Read=%p Close=%p Clear=%p Load=%p Restart=%p\n",
-                        (void*)dec.Open,(void*)dec.Read,(void*)dec.Close,(void*)dec.Clear,(void*)dec.Load,(void*)dec.Restart);
-            std::fflush(stdout);
+            GLogInfo(u8"  [info] dec.Open=%p Read=%p Close=%p Clear=%p Load=%p Restart=%p",
+                     (void*)dec.Open,(void*)dec.Read,(void*)dec.Close,(void*)dec.Clear,(void*)dec.Load,(void*)dec.Restart);
         }
 
         hgl::audio::AudioPlayer player;
-        std::printf("  [info] AudioPlayer 构造完成\n"); std::fflush(stdout);
+        GLogInfo(u8"  [info] AudioPlayer 构造完成");
 
         bool load_ok=false;
         double total_time=0;
 
         if(entry&&bank_data)
         {
-            std::printf("  [info] 开始 Load...\n"); std::fflush(stdout);
-            MemoryInputStream mis(const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(bank_data)),
+            GLogInfo(u8"  [info] 开始 Load...");
+            MemoryInputStream mis(const_cast<uint8*>(reinterpret_cast<const uint8*>(bank_data)),
                                   static_cast<int64>(entry->data_size));
             load_ok=player.Load(&mis,static_cast<int>(entry->data_size),entry->file_type);
-            std::printf("  [info] Load 返回\n"); std::fflush(stdout);
+            GLogInfo(u8"  [info] Load 返回");
             total_time=player.GetTotalTime();
         }
 
@@ -177,15 +177,13 @@ int main(int,char **)
             player.Play(false);
             Check(player.GetPlayState()==hgl::audio::PlayState::Play||player.GetPlayState()==hgl::audio::PlayState::None,
                   "Play 调用（null 后端状态合法）");
-            std::printf("  [info] 播放状态=%d 已播=%.3fs\n",
-                        static_cast<int>(player.GetPlayState()),player.GetPlayTime());
+            GLogInfo(u8"  [info] 播放状态=%d 已播=%.3fs",
+                     static_cast<int>(player.GetPlayState()),player.GetPlayTime());
         }
 
         openal::CloseOpenAL();
     }
 
-    delete[] wav_data;
-
-    std::printf("== 结果: %s (%d failures) ==\n",failures?"FAILED":"ALL PASSED",failures);
+    GLogInfo(u8"== 结果: %s (%d failures) ==",failures?"FAILED":"ALL PASSED",failures);
     return failures?1:0;
 }
