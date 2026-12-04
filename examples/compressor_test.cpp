@@ -1,8 +1,8 @@
 ﻿// Compressor Test
 // 验证动态范围压缩器：压缩比 / 直通 / makeup / limiter / attack-release 平滑（纯数学，无需 OpenAL）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
-#include <vector>
+#include <hgl/type/ValueArray.h>
 #include <hgl/audio/Compressor.h>
 #include <hgl/audio/AudioAnalysis.h>
 
@@ -14,33 +14,33 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 // 生成方波（|x| 恒定 = amp，便于精确测量稳态压缩增益）
-static void GenSquare(std::vector<float> &out, float amp, int count)
+static void GenSquare(hgl::ValueArray<float> &out, float amp, int count)
 {
-    out.resize(count);
+    hgl::audio::ResizeZero(out, count);
     for(int i = 0; i < count; i++)
         out[i] = (i % 2 == 0) ? amp : -amp;
 }
 
 // 测量稳态输出 RMS（后半段，跳过 attack 收敛期）
-static float SteadyRMS(Compressor &c, const std::vector<float> &in)
+static float SteadyRMS(Compressor &c, const hgl::ValueArray<float> &in)
 {
     c.Reset();
     double sum = 0.0;
     int n = 0;
-    const int N = (int)in.size();
+    const int N = (int)in.GetCount();
 
     for(int i = 0; i < N; i++)
     {
@@ -53,8 +53,8 @@ static float SteadyRMS(Compressor &c, const std::vector<float> &in)
 
 int main()
 {
-    std::cout << "Compressor Test" << std::endl;
-    std::cout << "===============" << std::endl;
+    hgl::audio::DemoOut() << "Compressor Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "===============" << hgl::audio::DemoEndl;
 
     const float SR = 48000.0f;
     const int N = 48000;    // 1 秒
@@ -69,7 +69,7 @@ int main()
     // 2. 低于阈值直通（threshold=-20dB 即幅度 0.1，输入 0.05 不压缩）
     {
         Compressor c(SR, Compressor::Settings{});
-        std::vector<float> sq;
+        hgl::ValueArray<float> sq;
         GenSquare(sq, 0.05f, N);
         const float rms = SteadyRMS(c, sq);
         CheckNear("低于阈值直通 RMS ≈ 0.05", rms, 0.05f, 0.002f);
@@ -79,7 +79,7 @@ int main()
     // 3. ratio=4:1 压缩（输入 -10dB 峰值 0.316，超阈值 10dB → 只多 2.5dB → 输出 -17.5dB）
     {
         Compressor c(SR, Compressor::Settings{.threshold_db=-20.0f, .ratio=4.0f});
-        std::vector<float> sq;
+        hgl::ValueArray<float> sq;
         GenSquare(sq, 0.3162f, N);   // 10^(-10/20)
         const float rms = SteadyRMS(c, sq);
         // 输出幅度 = 0.3162 * 10^(-7.5/20) = 0.1333，方波 RMS = 幅度
@@ -90,7 +90,7 @@ int main()
     // 4. ratio=1 不压缩
     {
         Compressor c(SR, Compressor::Settings{.threshold_db=-20.0f, .ratio=1.0f});
-        std::vector<float> sq;
+        hgl::ValueArray<float> sq;
         GenSquare(sq, 0.5f, N);
         const float rms = SteadyRMS(c, sq);
         CheckNear("ratio=1 不压缩 RMS ≈ 0.5", rms, 0.5f, 0.005f);
@@ -99,7 +99,7 @@ int main()
     // 5. makeup gain +6dB
     {
         Compressor c(SR, Compressor::Settings{.threshold_db=-20.0f, .ratio=4.0f, .makeup_gain_db=6.0f});
-        std::vector<float> sq;
+        hgl::ValueArray<float> sq;
         GenSquare(sq, 0.3162f, N);
         const float rms = SteadyRMS(c, sq);
         // 0.1333 * 10^(6/20) = 0.1333 * 1.995 = 0.266
@@ -109,7 +109,7 @@ int main()
     // 6. limiter 模式（ratio=20，threshold=0dB，输入 1.5 过载 → 输出峰值 ≈ 1.02）
     {
         Compressor c(SR, Compressor::Settings{.threshold_db=0.0f, .ratio=20.0f, .attack_sec=0.001f, .release_sec=0.05f});
-        std::vector<float> sq;
+        hgl::ValueArray<float> sq;
         GenSquare(sq, 1.5f, N);
         const float rms = SteadyRMS(c, sq);
         // 输出幅度 ≈ 1.02（被限制在接近 1.0）
@@ -158,13 +158,15 @@ int main()
         Compressor c1(SR, Compressor::Settings{.threshold_db=-20.0f, .ratio=4.0f});
         Compressor c2 = c1;
 
-        std::vector<float> buf(1000);
+        hgl::ValueArray<float> buf;
+        buf.Resize(1000);
         for(int i = 0; i < 1000; i++)
             buf[i] = 0.8f * std::sin(2.0f * PI * 440.0f * i / SR);
 
-        c1.Process(buf.data(), 1000);   // 批量
+        c1.Process(buf.GetData(), 1000);   // 批量
 
-        std::vector<float> single(1000);
+        hgl::ValueArray<float> single;
+        single.Resize(1000);
         for(int i = 0; i < 1000; i++)
             single[i] = c2.Process(0.8f * std::sin(2.0f * PI * 440.0f * i / SR));
 
@@ -175,13 +177,13 @@ int main()
         Check("批量 Process == 逐个 Process", identical);
     }
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

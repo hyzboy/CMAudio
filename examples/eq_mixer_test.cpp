@@ -1,8 +1,8 @@
 ﻿// AudioMixer EQ Integration Test
 // 验证 AudioMixer 离线 EQ：混音输出前应用 ParametricEQ（纯内存合成，无需 WAV/OpenAL）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
-#include <vector>
+#include <hgl/type/ValueArray.h>
 #include <cstdint>
 #include <hgl/audio/AudioMixer.h>
 #include <hgl/audio/AudioAnalysis.h>
@@ -16,22 +16,22 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 // 生成正弦 int16 PCM
-static void GenSine16(std::vector<int16_t> &out, float freq, float amp, int count, float sr = 48000.0f)
+static void GenSine16(hgl::ValueArray<int16_t> &out, float freq, float amp, int count, float sr = 48000.0f)
 {
-    out.resize(count);
+    hgl::audio::ResizeZero(out, count);
     for(int i = 0; i < count; i++)
         out[i] = (int16_t)(amp * std::sin(2.0f * PI * freq * (float)i / sr) * 32767.0f);
 }
@@ -39,26 +39,27 @@ static void GenSine16(std::vector<int16_t> &out, float freq, float amp, int coun
 // int16 输出转 float 后算 RMS（与 AudioMixer 的 /32768 约定一致）
 static float Int16RMS(const int16_t *samples, int count)
 {
-    std::vector<float> f(count);
+    hgl::ValueArray<float> f;
+    f.Resize(count);
     for(int i = 0; i < count; i++)
         f[i] = samples[i] / 32768.0f;
-    return ComputeRMS(f.data(), count);
+    return ComputeRMS(f.GetData(), count);
 }
 
 int main()
 {
-    std::cout << "AudioMixer EQ Integration Test" << std::endl;
-    std::cout << "==============================" << std::endl;
+    hgl::audio::DemoOut() << "AudioMixer EQ Integration Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "==============================" << hgl::audio::DemoEndl;
 
     const float SR = 48000.0f;
     const int N = 48000;    // 1 秒
 
-    std::vector<int16_t> sine;
+    hgl::ValueArray<int16_t> sine;
     GenSine16(sine, 1000.0f, 0.5f, N, SR);    // 幅度 0.5 的 1kHz 正弦
 
     AudioMixer mixer;
 
-    const int src = mixer.AddSourceAudio(sine.data(), (uint)(N * (int)sizeof(int16_t)), AL_FORMAT_MONO16, (uint)SR);
+    const int src = mixer.AddSourceAudio(sine.GetData(), (uint)(N * (int)sizeof(int16_t)), AL_FORMAT_MONO16, (uint)SR);
     Check("AddSourceAudio 返回索引 0", src == 0);
     mixer.AddTrack(0, 0.0f, 1.0f, 1.0f);
 
@@ -96,11 +97,11 @@ int main()
 
     // 4. EQ 只影响目标频段（Q=4 窄带：500Hz 受 Peaking@1kHz 影响极小）
     {
-        std::vector<int16_t> sine500;
+        hgl::ValueArray<int16_t> sine500;
         GenSine16(sine500, 500.0f, 0.5f, N, SR);
 
         AudioMixer m2;
-        m2.AddSourceAudio(sine500.data(), (uint)(N * (int)sizeof(int16_t)), AL_FORMAT_MONO16, (uint)SR);
+        m2.AddSourceAudio(sine500.GetData(), (uint)(N * (int)sizeof(int16_t)), AL_FORMAT_MONO16, (uint)SR);
         m2.AddTrack(0, 0.0f, 1.0f, 1.0f);
 
         void *o = nullptr; uint sz = 0;
@@ -117,13 +118,13 @@ int main()
         CheckNear("500Hz 受 Peaking@1kHz(Q=4) 影响小（≈1.0）", rms500_eq / rms500_noeq, 1.0f, 0.1f);
     }
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

@@ -1,6 +1,6 @@
 ﻿// DynamicMusic Test
 // 验证动态音乐分层：层/状态管理 + 状态切换 + crossfade 平滑过渡（纯逻辑，nullptr 播放器）
-#include <iostream>
+#include "DemoConsole.h"
 #include <hgl/audio/DynamicMusic.h>
 
 using namespace hgl;
@@ -10,7 +10,7 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
@@ -18,14 +18,14 @@ static void CheckNear(const char *name, float actual, float expected)
 {
     const float diff = actual - expected;
     const bool ok = diff > -0.0001f && diff < 0.0001f;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual << " (期望 " << expected << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual << " (期望 " << expected << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 int main()
 {
-    std::cout << "DynamicMusic Test" << std::endl;
-    std::cout << "=================" << std::endl;
+    hgl::audio::DemoOut() << "DynamicMusic Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "=================" << hgl::audio::DemoEndl;
 
     DynamicMusic music;
 
@@ -84,13 +84,13 @@ int main()
     music.SetState(OS_TEXT("combat"), 0.0, 0.0);
     CheckNear("层2 增益缺省 -> base_gain 0.8", music.GetLayerGain(2), 0.8f);
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

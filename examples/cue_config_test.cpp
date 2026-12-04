@@ -1,7 +1,7 @@
 ﻿// Cue Config Test (T2)
 // 验证 Cue 配置扩展：RTPC 映射、轮播 sequence、复合 children、混音快照、TOML 解析
 // 纯内存，无需设备
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
 #include <hgl/audio/SoundEventManager.h>
 
@@ -12,24 +12,24 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 int main()
 {
-    std::cout << "== Cue Config Test (T2: RTPC/sequence/children/snapshot) ==" << std::endl;
+    hgl::audio::DemoOut() << "== Cue Config Test (T2: RTPC/sequence/children/snapshot) ==" << hgl::audio::DemoEndl;
 
     // ---- 1. RTPC 线性映射 ----
-    std::cout << "[1] RTPCConfig::Map" << std::endl;
+    hgl::audio::DemoOut() << "[1] RTPCConfig::Map" << hgl::audio::DemoEndl;
     {
         RTPCConfig rpm;
         rpm.param = OS_TEXT("rpm");
@@ -54,7 +54,7 @@ int main()
     }
 
     // ---- 2. sequence 轮播 ----
-    std::cout << "[2] sequence 轮播" << std::endl;
+    hgl::audio::DemoOut() << "[2] sequence 轮播" << hgl::audio::DemoEndl;
     {
         SoundEventConfig cfg;
         cfg.sequence.Add(OS_TEXT("step_l.wav"));
@@ -71,7 +71,7 @@ int main()
     }
 
     // ---- 3. 快照 CRUD ----
-    std::cout << "[3] 快照 CRUD" << std::endl;
+    hgl::audio::DemoOut() << "[3] 快照 CRUD" << hgl::audio::DemoEndl;
     {
         SoundEventManager manager;
 
@@ -97,7 +97,7 @@ int main()
     }
 
     // ---- 4. TOML 解析扩展字段 ----
-    std::cout << "[4] TOML 解析（sequence/children/rtpc/snapshot）" << std::endl;
+    hgl::audio::DemoOut() << "[4] TOML 解析（sequence/children/rtpc/snapshot）" << hgl::audio::DemoEndl;
     {
         SoundEventManager manager;
 
@@ -127,8 +127,8 @@ int main()
         Check("engine_rpm 存在", rpm!=nullptr);
         if(rpm)
         {
-            Check("engine_rpm 有 2 条 rtpc", rpm->rtpc.size()==2);
-            if(rpm->rtpc.size()==2)
+            Check("engine_rpm 有 2 条 rtpc", rpm->rtpc.GetCount()==2);
+            if(rpm->rtpc.GetCount()==2)
             {
                 const RTPCConfig &r0 = rpm->rtpc[0];
                 CheckNear("rtpc[0] min == 0", r0.min, 0.0f, 0.01f);
@@ -162,6 +162,6 @@ int main()
         }
     }
 
-    std::cout << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << std::endl;
+    hgl::audio::DemoOut() << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << hgl::audio::DemoEndl;
     return failed ? 1 : 0;
 }

@@ -1,8 +1,8 @@
 ﻿// Loudness Limiter Test
 // 验证 ApplyPeakLimiter + NormalizeWithLimiter（P3 延伸：响度归一化接 true-peak limiter）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
-#include <vector>
+#include <hgl/type/ValueArray.h>
 #include <hgl/audio/LoudnessNormalizer.h>
 #include <hgl/audio/AudioAnalysis.h>
 
@@ -14,38 +14,38 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
-static void GenSquare(std::vector<float> &out, float amp, int count)
+static void GenSquare(hgl::ValueArray<float> &out, float amp, int count)
 {
-    out.resize(count);
+    hgl::audio::ResizeZero(out, count);
     for(int i = 0; i < count; i++)
         out[i] = (i % 2 == 0) ? amp : -amp;
 }
 
 int main()
 {
-    std::cout << "Loudness Limiter Test" << std::endl;
-    std::cout << "=====================" << std::endl;
+    hgl::audio::DemoOut() << "Loudness Limiter Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "=====================" << hgl::audio::DemoEndl;
 
     const float SR = 48000.0f;
 
     // 1. ApplyPeakLimiter：1.5 幅度方波（稳态 RMS=1.5）→ 压回 ~1.0
     {
-        std::vector<float> sq;
+        hgl::ValueArray<float> sq;
         GenSquare(sq, 1.5f, 48000);
 
-        LoudnessNormalizer::ApplyPeakLimiter(sq.data(), (int)sq.size(), SR, 1.0f);
+        LoudnessNormalizer::ApplyPeakLimiter(sq.GetData(), (int)sq.GetCount(), SR, 1.0f);
 
         // 稳态 RMS（后半段，跳过 attack 收敛期）
         double sum = 0.0;
@@ -59,50 +59,52 @@ int main()
 
     // 2. NormalizeWithLimiter（limiter 不触发）：满幅 1kHz 正弦 → -23 LUFS
     {
-        std::vector<float> sine(144000);
+        hgl::ValueArray<float> sine;
+        sine.Resize(144000);
         for(int i = 0; i < 144000; i++)
             sine[i] = std::sin(2.0f * PI * 1000.0f * i / SR);
 
-        LoudnessNormalizer::NormalizeWithLimiter(sine.data(), (int)sine.size(), SR, -23.0f, 1.0f);
+        LoudnessNormalizer::NormalizeWithLimiter(sine.GetData(), (int)sine.GetCount(), SR, -23.0f, 1.0f);
 
         // 验证 LUFS ≈ -23（limiter 不触发，响度正确）
         LoudnessMeter meter;
         meter.Init(SR);
-        meter.Process(sine.data(), (int)sine.size());
+        meter.Process(sine.GetData(), (int)sine.GetCount());
         CheckNear("NormalizeWithLimiter 后 LUFS ≈ -23", meter.GetIntegratedLUFS(), -23.0f, 0.3f);
 
-        const float peak = ComputePeak(sine.data(), (int)sine.size());
+        const float peak = ComputePeak(sine.GetData(), (int)sine.GetCount());
         Check("归一化到 -23 LUFS 峰值远低于 1.0", peak < 0.1f);
     }
 
     // 3. NormalizeWithLimiter（limiter 触发）：满幅正弦 → 0 LUFS（高增益，峰值本应超 1.0）
     {
-        std::vector<float> sine(144000);
+        hgl::ValueArray<float> sine;
+        sine.Resize(144000);
         for(int i = 0; i < 144000; i++)
             sine[i] = std::sin(2.0f * PI * 1000.0f * i / SR);
 
         // 无 limiter 基准：只做增益，峰值 ≈ 1.305
-        std::vector<float> no_lim = sine;
-        const float gain = LoudnessNormalizer::ComputeNormalizeGain(no_lim.data(), (int)no_lim.size(), SR, 0.0f);
-        LoudnessNormalizer::ApplyGain(no_lim.data(), (int)no_lim.size(), gain);
-        const float peak_no_lim = ComputePeak(no_lim.data(), (int)no_lim.size());
+        hgl::ValueArray<float> no_lim = sine;
+        const float gain = LoudnessNormalizer::ComputeNormalizeGain(no_lim.GetData(), (int)no_lim.GetCount(), SR, 0.0f);
+        LoudnessNormalizer::ApplyGain(no_lim.GetData(), (int)no_lim.GetCount(), gain);
+        const float peak_no_lim = ComputePeak(no_lim.GetData(), (int)no_lim.GetCount());
 
         // 有 limiter
-        LoudnessNormalizer::NormalizeWithLimiter(sine.data(), (int)sine.size(), SR, 0.0f, 1.0f);
-        const float peak_lim = ComputePeak(sine.data(), (int)sine.size());
+        LoudnessNormalizer::NormalizeWithLimiter(sine.GetData(), (int)sine.GetCount(), SR, 0.0f, 1.0f);
+        const float peak_lim = ComputePeak(sine.GetData(), (int)sine.GetCount());
 
-        std::cout << "    (无 limiter 峰值 = " << peak_no_lim << ", 有 limiter 峰值 = " << peak_lim << ")" << std::endl;
+        hgl::audio::DemoOut() << "    (无 limiter 峰值 = " << peak_no_lim << ", 有 limiter 峰值 = " << peak_lim << ")" << hgl::audio::DemoEndl;
         Check("limiter 压低了峰值（< 无 limiter）", peak_lim < peak_no_lim);
         Check("limiter 后峰值 ≤ 1.30", peak_lim <= 1.30f);
     }
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

@@ -2,7 +2,7 @@
 #include<hgl/audio/AudioEvent.h>
 #include<hgl/utf.h>
 
-#include<cstdio>
+#include <hgl/log/Log.h>
 #include<cstring>
 #include<cmath>
 
@@ -15,7 +15,7 @@ namespace
 
     void Check(bool cond,const char *name)
     {
-        std::printf("  [%s] %s\n",cond?"PASS":"FAIL",name);
+        GLogInfo("  [%s] %s\n",cond?"PASS":"FAIL",name);
         if(!cond)failures++;
     }
 
@@ -76,7 +76,7 @@ namespace
 
 int main(int,char **)
 {
-    std::printf("== AudioBank 读写测试 ==\n");
+    GLogInfo("== AudioBank 读写测试 ==\n");
 
     const OSString filename=OS_TEXT("audio_bank_test.bank");
 
@@ -201,6 +201,6 @@ int main(int,char **)
         }
     }
 
-    std::printf("== 结果: %s (%d failures) ==\n",failures?"FAILED":"ALL PASSED",failures);
+    GLogInfo("== 结果: %s (%d failures) ==\n",failures?"FAILED":"ALL PASSED",failures);
     return failures?1:0;
 }

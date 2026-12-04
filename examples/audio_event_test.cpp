@@ -1,9 +1,9 @@
 ﻿// Audio Event Test (T1)
 // 验证事件协议层：AudioEvent/AudioEventResult 定长 POD、序列化往返、
 // CueNameHash（FNV-1a）确定性 + 标准向量 + 跨边界语义
-#include <iostream>
+#include "DemoConsole.h"
 #include <cstring>
-#include <vector>
+#include <hgl/type/ValueArray.h>
 #include <hgl/audio/AudioEvent.h>
 
 using namespace hgl;
@@ -13,16 +13,16 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 int main()
 {
-    std::cout << "== Audio Event Test (T1: 事件协议层) ==" << std::endl;
+    hgl::audio::DemoOut() << "== Audio Event Test (T1: 事件协议层) ==" << hgl::audio::DemoEndl;
 
     // ---- 1. 结构定长（跨边界安全的基础）----
-    std::cout << "[1] 定长 POD 结构" << std::endl;
+    hgl::audio::DemoOut() << "[1] 定长 POD 结构" << hgl::audio::DemoEndl;
     {
         Check("AudioEvent 固定 48 字节", sizeof(AudioEvent)==48);
         Check("AudioEventResult 固定 16 字节", sizeof(AudioEventResult)==16);
@@ -36,7 +36,7 @@ int main()
     }
 
     // ---- 2. AudioEvent 字段赋值 + 序列化往返 ----
-    std::cout << "[2] 事件序列化往返" << std::endl;
+    hgl::audio::DemoOut() << "[2] 事件序列化往返" << hgl::audio::DemoEndl;
     {
         AudioEvent ev(AudioEventType::Play, 0x12345678u, 0, 42);
         ev.params[0]=10.0f;
@@ -64,7 +64,7 @@ int main()
     }
 
     // ---- 3. CueNameHash：确定性 + 标准向量 + 区分度 ----
-    std::cout << "[3] CueNameHash (FNV-1a)" << std::endl;
+    hgl::audio::DemoOut() << "[3] CueNameHash (FNV-1a)" << hgl::audio::DemoEndl;
     {
         // 确定性
         Check("同名字符串哈希一致", CueNameHash("ui_click")==CueNameHash("ui_click"));
@@ -83,18 +83,18 @@ int main()
 
         // 常见 Cue 名跨会话稳定（存配置/日志用）
         const uint32 click_h=CueNameHash("ui_click");
-        std::cout << "    [INFO] ui_click hash = 0x" << std::hex << click_h << std::dec << std::endl;
+        hgl::audio::DemoOut() << "    [INFO] ui_click hash = 0x" << hgl::audio::DemoHex(click_h) << hgl::audio::DemoEndl;
     }
 
     // ---- 4. 事件流批量（模拟每帧发一批）----
-    std::cout << "[4] 批量事件流" << std::endl;
+    hgl::audio::DemoOut() << "[4] 批量事件流" << hgl::audio::DemoEndl;
     {
-        std::vector<AudioEvent> events;
-        events.push_back(AudioEvent(AudioEventType::Play,    CueNameHash("ui_click"), 0, 1));
-        events.push_back(AudioEvent(AudioEventType::Play,    CueNameHash("explosion"),0, 2));
-        events.push_back(AudioEvent(AudioEventType::SetParam,CueNameHash("engine"),   7, 3));
-        events.back().params[0]=4500.0f;
-        events.push_back(AudioEvent(AudioEventType::Stop,    0, 7, 4));
+        hgl::ValueArray<AudioEvent> events;
+        events.Add(AudioEvent(AudioEventType::Play,    CueNameHash("ui_click"), 0, 1));
+        events.Add(AudioEvent(AudioEventType::Play,    CueNameHash("explosion"),0, 2));
+        events.Add(AudioEvent(AudioEventType::SetParam,CueNameHash("engine"),   7, 3));
+        events[events.GetCount() - 1].params[0]=4500.0f;
+        events.Add(AudioEvent(AudioEventType::Stop,    0, 7, 4));
 
         // 序列化整批（定长每项 48B → 简单 memcpy 数组）
         unsigned char buf[4*48];
@@ -121,7 +121,7 @@ int main()
     }
 
     // ---- 5. AudioEventResult 回传往返 ----
-    std::cout << "[5] 状态回传" << std::endl;
+    hgl::audio::DemoOut() << "[5] 状态回传" << hgl::audio::DemoEndl;
     {
         AudioEventResult r(AudioEventResultType::PlayStarted, 7, 0, 42);
 
@@ -140,6 +140,6 @@ int main()
         Check("Error 回传 error_code==404", err.error_code==404);
     }
 
-    std::cout << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << std::endl;
+    hgl::audio::DemoOut() << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << hgl::audio::DemoEndl;
     return failed ? 1 : 0;
 }

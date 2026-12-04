@@ -1,6 +1,6 @@
 ﻿// AudioAssetManager Test
 // 验证资源缓存去重、引用计数、全量/流式决策（纯逻辑：用 Register 注入空 buffer，绕开 OpenAL 设备与文件加载）
-#include <iostream>
+#include "DemoConsole.h"
 #include <hgl/platform/Platform.h>
 #include <hgl/audio/AudioAssetManager.h>
 #include <hgl/audio/AudioBuffer.h>
@@ -12,14 +12,14 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 int main()
 {
-    std::cout << "AudioAssetManager Test" << std::endl;
-    std::cout << "======================" << std::endl;
+    hgl::audio::DemoOut() << "AudioAssetManager Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "======================" << hgl::audio::DemoEndl;
 
     // 1. 全量 vs 流式自动决策（文件大小启发式，默认阈值 1MB）
     Check("0 字节 -> Full",           SuggestAudioLoadMode(0) == AudioLoadMode::Full);
@@ -97,13 +97,13 @@ int main()
     Check("命中不启动线程 -> GetPendingCount == 0", am.GetPendingCount() == 0);
     am.Clear();
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

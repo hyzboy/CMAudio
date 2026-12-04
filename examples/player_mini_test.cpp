@@ -1,5 +1,5 @@
 ﻿// 验证 null 后端播放推进：AL_BUFFERS_PROCESSED / AL_BYTE_OFFSET 是否随播放变化
-#include <cstdio>
+#include <hgl/log/Log.h>
 #include <hgl/audio/OpenAL.h>
 #include <hgl/audio/AudioPlayer.h>
 #include <hgl/time/Time.h>
@@ -9,15 +9,15 @@ using namespace hgl::audio;
 
 int main()
 {
-    fprintf(stderr,"InitOpenAL: %s\n", openal::InitOpenAL(nullptr,"null",false,false)?"OK":"FAIL");
+    GLogError("InitOpenAL: %s\n", openal::InitOpenAL(nullptr,"null",false,false)?"OK":"FAIL");
     fflush(stderr);
 
     AudioPlayer *p=new AudioPlayer;
-    fprintf(stderr,"Load: %s total=%f\n", p->Load(OS_TEXT("test_tone.wav"))?"OK":"FAIL", p->GetTotalTime());
+    GLogError("Load: %s total=%f\n", p->Load(OS_TEXT("test_tone.wav"))?"OK":"FAIL", p->GetTotalTime());
     fflush(stderr);
 
     p->Play(false);
-    fprintf(stderr,"Play called loop=%d\n", p->IsLoop()?1:0);
+    GLogError("Play called loop=%d\n", p->IsLoop()?1:0);
     fflush(stderr);
 
     for(int i=0;i<15;i++)
@@ -31,7 +31,7 @@ int main()
         openal::alGetSourcei(p->GetIndex(),AL_BYTE_OFFSET,&offset);
         openal::alGetSourcei(p->GetIndex(),AL_SOURCE_STATE,&state);
 
-        fprintf(stderr,"  t=%4.1f processed=%d queued=%d offset=%d state=%d playstate=%d playtime=%f\n",
+        GLogError("  t=%4.1f processed=%d queued=%d offset=%d state=%d playstate=%d playtime=%f\n",
                 i*0.2,processed,queued,offset,state,(int)p->GetPlayState(),p->GetPlayTime());
         fflush(stderr);
     }
@@ -39,6 +39,6 @@ int main()
     p->Stop();
     p->StopAndJoin();
     delete p;
-    fprintf(stderr,"done\n");
+    GLogError("done\n");
     return 0;
 }

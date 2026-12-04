@@ -1,6 +1,6 @@
 ﻿// Async Load Test
 // 端到端验证异步加载：OpenAL null 设备 + 生成 wav + 后台解码 + 主线程上传 + 缓存登记
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
 #include <hgl/platform/Platform.h>
 #include <hgl/audio/AudioAssetManager.h>
@@ -16,7 +16,7 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
@@ -47,15 +47,15 @@ static bool GenerateTestWav(const char *filename)
 
 int main()
 {
-    std::cout << "Async Load Test" << std::endl;
-    std::cout << "===============" << std::endl;
+    hgl::audio::DemoOut() << "Async Load Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "===============" << hgl::audio::DemoEndl;
 
     // 1. 初始化 OpenAL（优先 null 设备，失败回退默认设备）
     bool al_ready = openal::InitOpenAL(nullptr, "null", false, false);
 
     if(!al_ready)
     {
-        std::cout << "  (null 设备失败，回退默认设备)" << std::endl;
+        hgl::audio::DemoOut() << "  (null 设备失败，回退默认设备)" << hgl::audio::DemoEndl;
         al_ready = openal::InitOpenAL(nullptr, nullptr, false, false);
     }
 
@@ -63,7 +63,7 @@ int main()
 
     if(!al_ready)
     {
-        std::cout << std::endl << "OpenAL 初始化失败，无法继续异步加载测试" << std::endl;
+        hgl::audio::DemoOut() << hgl::audio::DemoEndl << "OpenAL 初始化失败，无法继续异步加载测试" << hgl::audio::DemoEndl;
         return 1;
     }
 
@@ -121,13 +121,13 @@ int main()
     am.Clear();
     openal::CloseOpenAL();
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

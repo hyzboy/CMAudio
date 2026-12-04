@@ -1,6 +1,6 @@
 ﻿// Sidechain Duck Test
 // 验证 AudioBus 侧链压缩 Duck：侧链电平动态驱动压缩（替代静态 Duck 的 GainRamp 近似）（纯逻辑，无需 OpenAL）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
 #include <hgl/audio/AudioBus.h>
 
@@ -10,22 +10,22 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 int main()
 {
-    std::cout << "Sidechain Duck Test" << std::endl;
-    std::cout << "===================" << std::endl;
+    hgl::audio::DemoOut() << "Sidechain Duck Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "===================" << hgl::audio::DemoEndl;
 
     AudioBus music;
     AudioBus *child = music.CreateChild("child");
@@ -74,13 +74,13 @@ int main()
     CheckNear("Disable 后 duck_scale == 1.0", music.GetDuckScale(), 1.0f, 0.0001f);
     CheckNear("Disable 后 child effective == 1.0", child->GetEffectiveGain(), 1.0f, 0.0001f);
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

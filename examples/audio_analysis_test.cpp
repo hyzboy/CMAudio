@@ -1,8 +1,8 @@
 ﻿// AudioAnalysis Test
 // 验证 FFT / RMS / dB / 幅度谱 / 谱通量 / onset 检测（纯数学，无需 OpenAL）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
-#include <vector>
+#include <hgl/type/ValueArray.h>
 #include <hgl/audio/AudioAnalysis.h>
 
 using namespace hgl::audio;
@@ -13,22 +13,22 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 int main()
 {
-    std::cout << "AudioAnalysis Test" << std::endl;
-    std::cout << "==================" << std::endl;
+    hgl::audio::DemoOut() << "AudioAnalysis Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "==================" << hgl::audio::DemoEndl;
 
     // 1. dB 转换
     CheckNear("LinearToDB(1.0) == 0",      LinearToDB(1.0f),   0.0f,     0.0001f);
@@ -38,11 +38,11 @@ int main()
 
     // 2. RMS
     {
-        std::vector<float> s;
+        hgl::ValueArray<float> s;
         for(int i = 0; i < 48000; i++)
-            s.push_back(std::sin(2.0 * PI * i / 48.0));
-        CheckNear("满幅正弦 RMS == 0.7071",  ComputeRMS(s.data(), (int)s.size()),  0.7071f, 0.001f);
-        CheckNear("满幅正弦 RMSdB == -3.01", ComputeRMSdB(s.data(), (int)s.size()), -3.0103f, 0.01f);
+            s.Add(std::sin(2.0 * PI * i / 48.0));
+        CheckNear("满幅正弦 RMS == 0.7071",  ComputeRMS(s.GetData(), (int)s.GetCount()),  0.7071f, 0.001f);
+        CheckNear("满幅正弦 RMSdB == -3.01", ComputeRMSdB(s.GetData(), (int)s.GetCount()), -3.0103f, 0.01f);
     }
     {
         float s[8] = {1,1,1,1,1,1,1,1};
@@ -129,13 +129,13 @@ int main()
         Check("Reset 后首帧不是 onset", !det.Detect(0.90f));
     }
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

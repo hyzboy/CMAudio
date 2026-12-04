@@ -1,6 +1,6 @@
 ﻿// AudioMixer Basic Test
 // Reads a single WAV file, creates multiple tracks with variations, and outputs mixed WAV
-#include <iostream>
+#include "DemoConsole.h"
 #include <hgl/audio/AudioMixer.h>
 #include "WavReader.h"
 #include "WavWriter.h"
@@ -13,10 +13,10 @@ int main(int argc, char** argv)
     const char* inputFile = (argc > 1) ? argv[1] : "wav_samples/car_small.wav";
     const char* outputFile = (argc > 2) ? argv[2] : "output_mixer_basic.wav";
 
-    std::cout << "AudioMixer Basic Test" << std::endl;
-    std::cout << "=====================" << std::endl;
-    std::cout << "Input:  " << inputFile << std::endl;
-    std::cout << "Output: " << outputFile << std::endl << std::endl;
+    hgl::audio::DemoOut() << "AudioMixer Basic Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "=====================" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "Input:  " << inputFile << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "Output: " << outputFile << hgl::audio::DemoEndl << hgl::audio::DemoEndl;
 
     // Load input WAV file
     openal::ALenum format;
@@ -26,21 +26,21 @@ int main(int argc, char** argv)
 
     if (!WavReader::Load(inputFile, &format, &data, &data_size, &sample_rate))
     {
-        std::cerr << "Error: Failed to load " << inputFile << std::endl;
-        std::cerr << "Please ensure wav_samples directory contains the required files." << std::endl;
+        hgl::audio::DemoErr() << "Error: Failed to load " << inputFile << hgl::audio::DemoEndl;
+        hgl::audio::DemoErr() << "Please ensure wav_samples directory contains the required files." << hgl::audio::DemoEndl;
         return 1;
     }
 
-    std::cout << "Loaded: " << data_size << " bytes, ";
-    std::cout << sample_rate << " Hz, ";
-    std::cout << (format == AL_FORMAT_MONO8 ? "MONO8" : "MONO16") << std::endl;
+    hgl::audio::DemoOut() << "Loaded: " << data_size << " bytes, ";
+    hgl::audio::DemoOut() << sample_rate << " Hz, ";
+    hgl::audio::DemoOut() << (format == AL_FORMAT_MONO8 ? "MONO8" : "MONO16") << hgl::audio::DemoEndl;
 
     // Create mixer and add source
     AudioMixer mixer;
     int source_index = mixer.AddSourceAudio(data, data_size, format, sample_rate);
     if(source_index < 0)
     {
-        std::cerr << "Error: Failed to add source audio" << std::endl;
+        hgl::audio::DemoErr() << "Error: Failed to add source audio" << hgl::audio::DemoEndl;
         free(data);
         return 1;
     }
@@ -52,43 +52,43 @@ int main(int argc, char** argv)
     // mixer.SetConfig(config);
 
     // Add multiple tracks with different parameters
-    std::cout << std::endl << "Adding tracks:" << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl << "Adding tracks:" << hgl::audio::DemoEndl;
 
     // Track 1: Original
     mixer.AddTrack(source_index, 0.0f, 1.0f, 1.0f);
-    std::cout << "  Track 1: offset=0.0s,  volume=1.0,  pitch=1.0   (original)" << std::endl;
+    hgl::audio::DemoOut() << "  Track 1: offset=0.0s,  volume=1.0,  pitch=1.0   (original)" << hgl::audio::DemoEndl;
 
     // Track 2: Slightly delayed, quieter, lower pitch
     mixer.AddTrack(source_index, 0.5f, 0.7f, 0.95f);
-    std::cout << "  Track 2: offset=0.5s,  volume=0.7,  pitch=0.95  (delayed, quieter)" << std::endl;
+    hgl::audio::DemoOut() << "  Track 2: offset=0.5s,  volume=0.7,  pitch=0.95  (delayed, quieter)" << hgl::audio::DemoEndl;
 
     // Track 3: More delay, medium volume, higher pitch
     mixer.AddTrack(source_index, 1.2f, 0.6f, 1.05f);
-    std::cout << "  Track 3: offset=1.2s,  volume=0.6,  pitch=1.05  (more delay)" << std::endl;
+    hgl::audio::DemoOut() << "  Track 3: offset=1.2s,  volume=0.6,  pitch=1.05  (more delay)" << hgl::audio::DemoEndl;
 
     // Track 4: Far away, very quiet, lower pitch
     mixer.AddTrack(source_index, 2.0f, 0.4f, 0.9f);
-    std::cout << "  Track 4: offset=2.0s,  volume=0.4,  pitch=0.9   (distant)" << std::endl;
+    hgl::audio::DemoOut() << "  Track 4: offset=2.0s,  volume=0.4,  pitch=0.9   (distant)" << hgl::audio::DemoEndl;
 
     // Mix audio (5 seconds)
     void* outputData;
     uint outputSize;
 
-    std::cout << std::endl << "Mixing audio (5 seconds)..." << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl << "Mixing audio (5 seconds)..." << hgl::audio::DemoEndl;
     if (!mixer.Mix(&outputData, &outputSize, 5.0f))
     {
-        std::cerr << "Error: Failed to mix audio" << std::endl;
+        hgl::audio::DemoErr() << "Error: Failed to mix audio" << hgl::audio::DemoEndl;
         free(data);
         return 1;
     }
 
-    std::cout << "Mixed: " << outputSize << " bytes" << std::endl;
+    hgl::audio::DemoOut() << "Mixed: " << outputSize << " bytes" << hgl::audio::DemoEndl;
 
     // Write output WAV file
     WavWriter writer;
     if (!writer.Open(outputFile, AL_FORMAT_MONO16, sample_rate))
     {
-        std::cerr << "Error: Failed to create output file" << std::endl;
+        hgl::audio::DemoErr() << "Error: Failed to create output file" << hgl::audio::DemoEndl;
         delete[] (char*)outputData;
         free(data);
         return 1;
@@ -97,8 +97,8 @@ int main(int argc, char** argv)
     writer.Write(outputData, outputSize);
     writer.Close();
 
-    std::cout << "Output written to: " << outputFile << std::endl;
-    std::cout << std::endl << "Test completed successfully!" << std::endl;
+    hgl::audio::DemoOut() << "Output written to: " << outputFile << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl << "Test completed successfully!" << hgl::audio::DemoEndl;
 
     // Cleanup
     delete[] (char*)outputData;

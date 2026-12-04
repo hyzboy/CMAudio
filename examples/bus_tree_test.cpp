@@ -1,6 +1,6 @@
 ﻿// AudioBus Tree Test
 // 验证总线树结构、有效增益传播、静音、音源挂载/解挂（纯逻辑，无需 OpenAL 设备与音频文件）
-#include <iostream>
+#include "DemoConsole.h"
 #include <hgl/audio/AudioEngine.h>
 #include <hgl/audio/AudioSource.h>
 
@@ -11,7 +11,7 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
@@ -19,14 +19,14 @@ static void CheckNear(const char *name, float actual, float expected)
 {
     const float diff = actual - expected;
     const bool ok = diff > -0.0001f && diff < 0.0001f;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual << " (期望 " << expected << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual << " (期望 " << expected << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 int main()
 {
-    std::cout << "AudioBus Tree Test" << std::endl;
-    std::cout << "==================" << std::endl;
+    hgl::audio::DemoOut() << "AudioBus Tree Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "==================" << hgl::audio::DemoEndl;
 
     // 1. 默认结构
     AudioEngine engine;
@@ -83,13 +83,13 @@ int main()
     src.SetBus(nullptr);
 
     // 结果
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

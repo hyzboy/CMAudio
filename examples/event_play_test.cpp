@@ -3,11 +3,11 @@
 // Play（Cue 查表→AudioPlayer 播放→PlayStarted）、播完 PlayFinished、
 // Stop→Stopped、未知 Cue→Error、SetBusVolume、Snapshot
 // 需要 OpenAL32.dll + fmt.dll 在运行目录（null 后端也可）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
-#include <cstdio>
+#include <hgl/log/Log.h>
 #include <cstring>
-#include <vector>
+#include <hgl/type/ValueArray.h>
 #include <hgl/audio/AudioEngineThread.h>
 #include <hgl/audio/EventTransport.h>
 #include <hgl/time/Time.h>
@@ -19,7 +19,7 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
@@ -70,12 +70,12 @@ static bool WriteTestWav(const char *path)
 
 int main()
 {
-    std::cout << "== Event Play Test (T5: 事件→真实播放映射) ==" << std::endl;
+    hgl::audio::DemoOut() << "== Event Play Test (T5: 事件→真实播放映射) ==" << hgl::audio::DemoEndl;
 
     // 生成测试音频
     if(!WriteTestWav("test_tone.wav"))
     {
-        std::cout << "  [FAIL] 无法生成测试音频" << std::endl;
+        hgl::audio::DemoOut() << "  [FAIL] 无法生成测试音频" << hgl::audio::DemoEndl;
         return 1;
     }
 
@@ -107,7 +107,7 @@ int main()
         r.target=RTPCTarget::Pitch;
         r.min_value=0.5f;
         r.max_value=2.0f;
-        rpm.rtpc.push_back(r);
+        rpm.rtpc.Add(r);
         cues.AddEvent(OS_TEXT("engine"),rpm);
 
         // 快照
@@ -120,7 +120,7 @@ int main()
     Check("Start 成功", t.Start());
 
     // ---- 1. Play → PlayStarted + 实例活跃 ----
-    std::cout << "[1] Play → PlayStarted" << std::endl;
+    hgl::audio::DemoOut() << "[1] Play → PlayStarted" << hgl::audio::DemoEndl;
     {
         AudioEvent ev(AudioEventType::Play, CueNameHash("test_tone"), 0, 1);
         Check("Send Play 成功", q.Send(ev));
@@ -167,7 +167,7 @@ int main()
         {
             // null/无声后端不推进播放时钟（AL_BUFFERS_PROCESSED 卡在 ~88%），
             // 播完回传无法触发——真实设备正常。SKIP 而非 FAIL。
-            std::cout << "  [SKIP] PlayFinished/实例清理（无声后端不推进播放时钟，真实设备会触发）" << std::endl;
+            hgl::audio::DemoOut() << "  [SKIP] PlayFinished/实例清理（无声后端不推进播放时钟，真实设备会触发）" << hgl::audio::DemoEndl;
 
             // 清理残留实例，避免影响后续用例
             if(first_inst!=0)
@@ -181,7 +181,7 @@ int main()
     }
 
     // ---- 2. 未知 Cue → Error ----
-    std::cout << "[2] 未知 Cue → Error" << std::endl;
+    hgl::audio::DemoOut() << "[2] 未知 Cue → Error" << hgl::audio::DemoEndl;
     {
         AudioEvent ev(AudioEventType::Play, CueNameHash("nonexistent_cue"), 0, 2);
         Check("Send 成功", q.Send(ev));
@@ -197,7 +197,7 @@ int main()
     }
 
     // ---- 3. Stop → Stopped ----
-    std::cout << "[3] Stop → Stopped" << std::endl;
+    hgl::audio::DemoOut() << "[3] Stop → Stopped" << hgl::audio::DemoEndl;
     {
         AudioEvent ev(AudioEventType::Play, CueNameHash("test_tone"), 0, 3);
         q.Send(ev);
@@ -225,7 +225,7 @@ int main()
     }
 
     // ---- 4. SetBusVolume + Snapshot ----
-    std::cout << "[4] 总线控制与快照" << std::endl;
+    hgl::audio::DemoOut() << "[4] 总线控制与快照" << hgl::audio::DemoEndl;
     {
         // SetBusVolume(SFX, 0.5)
         AudioEvent vol(AudioEventType::SetBusVolume, 0, 0, 5);
@@ -248,6 +248,6 @@ int main()
 
     t.StopAndJoin();
 
-    std::cout << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << std::endl;
+    hgl::audio::DemoOut() << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << hgl::audio::DemoEndl;
     return failed ? 1 : 0;
 }

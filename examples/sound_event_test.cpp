@@ -1,6 +1,6 @@
 ﻿// SoundEvent Test
 // 验证数据驱动层：总线分组转换、事件增删查、随机化、TOML 加载
-#include <iostream>
+#include "DemoConsole.h"
 #include <cstring>
 #include <hgl/platform/Platform.h>
 #include <hgl/audio/SoundEventManager.h>
@@ -12,14 +12,14 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 int main()
 {
-    std::cout << "SoundEvent Test" << std::endl;
-    std::cout << "===============" << std::endl;
+    hgl::audio::DemoOut() << "SoundEvent Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "===============" << hgl::audio::DemoEndl;
 
     // 1. 总线分组转换
     Check("FromString(Master) == Master",   AudioBusTypeFromString("Master") == AudioBusType::Master);
@@ -113,13 +113,13 @@ int main()
     Check("ui_click bus == UI", ui && ui->bus_type == AudioBusType::UI);
     Check("ui_click priority == 3.0", ui && ui->priority == 3.0f);
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

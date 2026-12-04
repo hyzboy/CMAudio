@@ -1,6 +1,6 @@
 ﻿// AudioEngine Update Test
 // 验证引擎统一驱动：总线树 + 资源管理集成 + 空间音频世界注册 + Update() 驱动（资源上传 + 世界刷新）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
 #include <hgl/platform/Platform.h>
 #include <hgl/audio/AudioEngine.h>
@@ -19,7 +19,7 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
@@ -50,8 +50,8 @@ static bool GenerateTestWav(const char *filename)
 
 int main()
 {
-    std::cout << "AudioEngine Update Test" << std::endl;
-    std::cout << "=======================" << std::endl;
+    hgl::audio::DemoOut() << "AudioEngine Update Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "=======================" << hgl::audio::DemoEndl;
 
     // 1. 初始化 OpenAL（null 设备，失败回退默认）
     bool al_ready = openal::InitOpenAL(nullptr, "null", false, false);
@@ -130,13 +130,13 @@ int main()
 
     openal::CloseOpenAL();
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }
