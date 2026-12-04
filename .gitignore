@@ -25,3 +25,11 @@ Makefile
 # OS
 .DS_Store
 Thumbs.db
+
+# 示例运行产物（examples/ 内由测试程序生成）
+/examples/audio_bank_test.bank
+/examples/bad_magic.bin
+/examples/bad_ver.bin
+/examples/test_tone.wav
+/examples/test_async.wav
+/examples/test_engine.wav
