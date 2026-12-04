@@ -13,14 +13,14 @@ namespace hgl::audio
         void IFFT(float *real,float *imag,int n)
         {
             for(int i=0;i<n;i++)
-                imag[i]=-imag[i];
+                imag[(int)i]=-imag[(int)i];
 
             FFT(real,imag,n);
 
             for(int i=0;i<n;i++)
             {
-                real[i]/=n;
-                imag[i]=-imag[i]/n;
+                real[(int)i]/=n;
+                imag[(int)i]=-imag[(int)i]/n;
             }
         }
 
@@ -65,14 +65,16 @@ namespace hgl::audio
 
         bin_count=nfft;     // 含负频率：谱减必须覆盖全部频点，否则负频率残留一半噪声能量
 
-        window.resize(nfft);
+        window.Resize((int)nfft);
         for(uint i=0;i<nfft;i++)
-            window[i]=0.5f-0.5f*std::cos(2.0f*PI*(float)i/(float)(nfft-1));
+            window[(int)i]=0.5f-0.5f*std::cos(2.0f*PI*(float)i/(float)(nfft-1));
 
-        real.resize(nfft);
-        imag.resize(nfft);
-        noise_floor.assign(bin_count,0.0f);
-        buf.assign(nfft,0.0f);
+        real.Resize((int)nfft);
+        imag.Resize((int)nfft);
+        noise_floor.Resize((int)bin_count);
+        buf.Resize((int)nfft);
+        std::memset(noise_floor.GetData(),0,(size_t)bin_count*sizeof(float));
+        std::memset(buf.GetData(),0,(size_t)nfft*sizeof(float));
 
         Reset();
     }
@@ -89,34 +91,35 @@ namespace hgl::audio
     {
         // 1. 输入入缓冲（矩形窗：不做幅度调制，保证帧间时域连续）
         for(uint i=0;i<frame_samples;i++)
-            buf[i]=in[i];
+            buf[(int)i]=in[i];
         for(uint i=frame_samples;i<nfft;i++)
-            buf[i]=0;
+            buf[(int)i]=0;
 
         // 2. FFT
         for(uint i=0;i<nfft;i++)
         {
-            real[i]=buf[i];
-            imag[i]=0;
+            real[(int)i]=buf[(int)i];
+            imag[(int)i]=0;
         }
-        FFT(real.data(),imag.data(),(int)nfft);
+        FFT(real.GetData(),imag.GetData(),(int)nfft);
 
         // 3. 帧能量判定 + 噪声底更新
         const float frame_db=FrameRMSDB(in,(int)frame_samples);
 
-        std::vector<float> mag(bin_count);
+        hgl::ValueArray<float> mag;
+        mag.Resize((int)bin_count);
         for(uint k=0;k<bin_count;k++)
-            mag[k]=std::sqrt(real[k]*real[k]+imag[k]*imag[k]);
+            mag[(int)k]=std::sqrt(real[(int)k]*real[(int)k]+imag[(int)k]*imag[(int)k]);
 
         // 预热期（前 10 帧）无条件更新噪声底；之后仅当帧能量低于"噪声底+阈值"（静音帧）时更新
         if(noise_frames<10||frame_db<noise_floor_db+speech_threshold_db)
         {
             for(uint k=0;k<bin_count;k++)
             {
-                if(noise_floor[k]<=0)
-                    noise_floor[k]=mag[k];
+                if(noise_floor[(int)k]<=0)
+                    noise_floor[(int)k]=mag[(int)k];
                 else
-                    noise_floor[k]=(1.0f-noise_alpha)*noise_floor[k]+noise_alpha*mag[k];
+                    noise_floor[(int)k]=(1.0f-noise_alpha)*noise_floor[(int)k]+noise_alpha*mag[(int)k];
             }
 
             if(noise_floor_db<=-110.0f)
@@ -130,8 +133,8 @@ namespace hgl::audio
         // 4. 功率域谱减：new_power = max(power - α·noise_power, β·power)
         for(uint k=0;k<bin_count;k++)
         {
-            const float power=real[k]*real[k]+imag[k]*imag[k];
-            const float np=noise_floor[k]*noise_floor[k];
+            const float power=real[(int)k]*real[(int)k]+imag[(int)k]*imag[(int)k];
+            const float np=noise_floor[(int)k]*noise_floor[(int)k];
 
             float new_power=power-sub_alpha*np;
             if(new_power<sub_floor*power)
@@ -140,15 +143,15 @@ namespace hgl::audio
 
             const float scale=(power>1e-12f)?(std::sqrt(new_power/power)):0.0f;
 
-            real[k]*=scale;
-            imag[k]*=scale;
+            real[(int)k]*=scale;
+            imag[(int)k]*=scale;
         }
 
         // 5. IFFT
-        IFFT(real.data(),imag.data(),(int)nfft);
+        IFFT(real.GetData(),imag.GetData(),(int)nfft);
 
         // 6. 输出前 frame_samples 样本（矩形窗无幅度调制，直接输出）
-        memcpy(out,real.data(),frame_samples*sizeof(float));
+        memcpy(out,real.GetData(),frame_samples*sizeof(float));
     }
 
     //====================================================================
@@ -262,7 +265,7 @@ namespace hgl::audio
         agc.Init(0.1f);
         vad.Init(15.0f,5);
 
-        ns_out.resize(frame_samples);
+        ns_out.Resize((int)frame_samples);
     }
 
     void VoicePreprocess::Reset()
@@ -274,9 +277,9 @@ namespace hgl::audio
 
     bool VoicePreprocess::Process(const float *in,float *out,uint frame_samples)
     {
-        ns.Process(in,ns_out.data());
+        ns.Process(in,ns_out.GetData());
 
-        agc.Process(ns_out.data(),out,frame_samples);
+        agc.Process(ns_out.GetData(),out,frame_samples);
 
         return(vad.Process(out,frame_samples));
     }

@@ -12,7 +12,7 @@ namespace hgl::audio
 
     void JitterBuffer::Reset(uint32 start_seq)
     {
-        buf.clear();
+        buf.Clear();
         next_seq=start_seq;
         started=false;
     }
@@ -34,12 +34,12 @@ namespace hgl::audio
         }
 
         // 缓冲上限：丢弃最旧（防极端延迟下缓冲无限增长）
-        while((uint)buf.size()>=max_buffered)
-            buf.erase(buf.begin());
+        while((uint)buf.GetCount()>=max_buffered)
+            buf.DeleteAt(0);
 
         Entry e;
-        e.data.assign(data,data+size);
-        buf[seq]=std::move(e);
+        e.data.Add(data,size);
+        buf.AddOrUpdate(seq,e);
 
         return(true);
     }
@@ -49,16 +49,16 @@ namespace hgl::audio
         if(!out||out_cap<=0)
             return(0);
 
-        auto it=buf.find(next_seq);
+        Entry *e=buf.GetValuePointer(next_seq);
 
-        if(it!=buf.end())
+        if(e)
         {
-            const int n=(int)it->second.data.size();
+            const int n=e->data.GetCount();
 
             if(n<=out_cap)
-                memcpy(out,it->second.data.data(),n);
+                memcpy(out,e->data.GetData(),n);
 
-            buf.erase(it);
+            buf.DeleteByKey(next_seq);
             next_seq++;
             return(n);
         }

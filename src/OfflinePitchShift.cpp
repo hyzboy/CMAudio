@@ -2,6 +2,7 @@
 #include<hgl/audio/WSOLAShifter.h>
 #include<samplerate.h>
 #include<cmath>
+#include<cstring>
 
 namespace hgl::audio
 {
@@ -10,9 +11,9 @@ namespace hgl::audio
     }
 
     bool OfflinePitchShift::Process(const float *in,int in_count,float pitch,float sample_rate,
-                                    std::vector<float> &out)
+                                    hgl::ValueArray<float> &out)
     {
-        out.clear();
+        out.Clear();
 
         if(!in||in_count<=0||sample_rate<=0)
             return false;
@@ -25,20 +26,21 @@ namespace hgl::audio
 
         ws.Init(sample_rate,pitch,60.0f,15.0f);
 
-        std::vector<float> stretched;
+        hgl::ValueArray<float> stretched;
 
         ws.Process(in,in_count);
 
         while(ws.GetOutputCount()>0)
         {
-            std::vector<float> tmp(4096);
+            hgl::ValueArray<float> tmp;
+            tmp.Resize(4096);
 
-            const int got=ws.ReadOutput(tmp.data(),4096);
+            const int got=ws.ReadOutput(tmp.GetData(),4096);
 
             if(got<=0)
                 break;
 
-            stretched.insert(stretched.end(),tmp.begin(),tmp.begin()+got);
+            stretched.Add(tmp.GetData(),got);
         }
 
         if(stretched.empty())
@@ -47,14 +49,15 @@ namespace hgl::audio
         // 2. libsamplerate SINC 重采样：ratio=1/pitch（压缩回，频率 ×pitch）
         const double ratio=1.0/pitch;
 
-        const long in_frames=(long)stretched.size();
+        const long in_frames=(long)stretched.GetCount();
         const long out_cap=(long)std::ceil((double)in_frames*ratio)+64;
 
-        std::vector<float> out_raw(out_cap);
+        hgl::ValueArray<float> out_raw;
+        out_raw.Resize((int)out_cap);
 
         SRC_DATA data;
-        data.data_in=stretched.data();
-        data.data_out=out_raw.data();
+        data.data_in=stretched.GetData();
+        data.data_out=out_raw.GetData();
         data.input_frames=in_frames;
         data.output_frames=out_cap;
         data.end_of_input=1;
@@ -71,7 +74,8 @@ namespace hgl::audio
             return false;
 
         // 对齐到输入长度（补零/截断），保证与 FormantCorrector 的帧网格一致
-        out.resize(in_count,0.0f);
+        out.Resize(in_count);
+        std::memset(out.GetData(),0,(size_t)in_count*sizeof(float));
 
         const int copy=(gen<(long)in_count)?(int)gen:in_count;
 

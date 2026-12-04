@@ -6,7 +6,7 @@
 #include<hgl/audio/JitterBuffer.h>
 #include<hgl/audio/CaptureSource.h>
 #include<hgl/audio/AudioSessionPolicy.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -42,7 +42,7 @@ namespace hgl::audio
         uint frame_samples;
 
         float loss_rate;                ///< 模拟丢包率（0..1）
-        std::vector<char> packet_buf;   ///< 编码包缓冲
+        hgl::ValueArray<char> packet_buf;   ///< 编码包缓冲
 
         // P4 设备集成
         CaptureSource    *capture;      ///< 录音源（设备模式发送端，外部持有）

@@ -2,7 +2,7 @@
 
 #include<hgl/CoreType.h>
 #include<hgl/audio/OfflinePitchShift.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -35,6 +35,6 @@ namespace hgl::audio
         * @return 是否成功
         */
         bool Process(const float *in,int count,float sample_rate,
-                     const Settings &s,std::vector<float> &out);
+                     const Settings &s,hgl::ValueArray<float> &out);
     };//class OfflineVoiceFX
 }//namespace hgl::audio

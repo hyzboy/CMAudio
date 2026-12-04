@@ -58,9 +58,10 @@ namespace hgl::audio
 
     void WSOLAShifter::Reset()
     {
-        in_buf.clear();
-        out_buf.clear();
-        mid_buf.assign(W,0.0f);
+        in_buf.Clear();
+        out_buf.Clear();
+        mid_buf.Resize(W);
+        std::memset(mid_buf.GetData(),0,(size_t)W*sizeof(float));
         in_anchor=0;
         first_frame=true;
     }
@@ -76,8 +77,8 @@ namespace hgl::audio
 
             for(int i=0;i<overlap;i++)
             {
-                const float a=mid_buf[i];
-                const float b=in_buf[t+i];
+                const float a=mid_buf[(int)i];
+                const float b=in_buf[(int)t+i];
 
                 dot+=a*b;
                 ea+=a*a;
@@ -125,15 +126,16 @@ namespace hgl::audio
         for(int i=0;i<overlap;i++)
         {
             const float w=0.5f-0.5f*std::cos(WS_PI*(float)i/(float)(overlap-1));
-            out_buf.push_back(mid_buf[i]*(1.0f-w)+in_buf[best+i]*w);
+            out_buf.Add(mid_buf[(int)i]*(1.0f-w)+in_buf[(int)best+i]*w);
         }
 
         // 2. 输出窗口剩余 W-overlap：直接拷贝
         for(int i=overlap;i<W;i++)
-            out_buf.push_back(in_buf[best+i]);
+            out_buf.Add(in_buf[(int)best+i]);
 
         // 3. 新 pMidBuffer = 窗口之后的 W 样本（下一帧衔接参考）
-        mid_buf.assign(in_buf.begin()+best+W,in_buf.begin()+best+2*W);
+        mid_buf.Clear();
+        mid_buf.Add(in_buf.GetData()+best+W,W);
 
         // 4. 下一帧搜索中心 = 本帧理想位置 + delta_in（每帧净消费 delta_in）
         in_anchor=ideal+delta_in;
@@ -141,7 +143,7 @@ namespace hgl::audio
         // 5. 裁剪输入缓冲：best 之前不再需要（下一帧窗口起点 >= ideal+delta_in-search > best）
         if(best>0)
         {
-            in_buf.erase(in_buf.begin(),in_buf.begin()+best);
+            in_buf.Delete(0,best);
             in_anchor-=best;
         }
     }
@@ -151,9 +153,9 @@ namespace hgl::audio
         if(!in||count<=0)
             return;
 
-        in_buf.insert(in_buf.end(),in,in+count);
+        in_buf.Add(in,count);
 
-        while((int)in_buf.size()>=NeededInput())
+        while(in_buf.GetCount()>=NeededInput())
             ProduceFrame();
     }
 
@@ -162,12 +164,12 @@ namespace hgl::audio
         if(!out||max_count<=0)
             return 0;
 
-        const int n=(max_count<(int)out_buf.size())?max_count:(int)out_buf.size();
+        const int n=(max_count<out_buf.GetCount())?max_count:out_buf.GetCount();
 
         for(int i=0;i<n;i++)
-            out[i]=out_buf[i];
+            out[i]=out_buf[(int)i];
 
-        out_buf.erase(out_buf.begin(),out_buf.begin()+n);
+        out_buf.Delete(0,n);
 
         return n;
     }

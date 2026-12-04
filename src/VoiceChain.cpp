@@ -27,9 +27,9 @@ namespace hgl::audio
         mod_phase=0.0f;
         chorus_enabled=false;
 
-        tmp_buf.resize(2048);
-        out_buf.clear();
-        out_buf.reserve(4096);
+        tmp_buf.Resize(2048);
+        out_buf.Clear();
+        out_buf.Reserve(4096);
 
         SetPreset(VoicePreset::None);
     }
@@ -47,7 +47,7 @@ namespace hgl::audio
         chorus.Reset();
 
         mod_phase=0.0f;
-        out_buf.clear();
+        out_buf.Clear();
     }
 
     void VoiceChain::SetPreset(VoicePreset p)
@@ -112,12 +112,12 @@ namespace hgl::audio
 
         while(shifter.GetOutputCount()>0)
         {
-            const int got=shifter.ReadOutput(tmp_buf.data(),(int)tmp_buf.size());
+            const int got=shifter.ReadOutput(tmp_buf.GetData(),tmp_buf.GetCount());
 
             if(got<=0)
                 break;
 
-            float *p=tmp_buf.data();
+            float *p=tmp_buf.GetData();
 
             // 1. 环形调制（Robot）：80Hz 方波半波门控
             if(mod_enabled)
@@ -144,7 +144,7 @@ namespace hgl::audio
             // 4. 压缩
             comp.Process(p,got);
 
-            out_buf.insert(out_buf.end(),p,p+got);
+            out_buf.Add(p,got);
         }
     }
 
@@ -153,12 +153,12 @@ namespace hgl::audio
         if(!out||max_count<=0)
             return 0;
 
-        const int n=(max_count<(int)out_buf.size())?max_count:(int)out_buf.size();
+        const int n=(max_count<out_buf.GetCount())?max_count:out_buf.GetCount();
 
         for(int i=0;i<n;i++)
-            out[i]=out_buf[i];
+            out[i]=out_buf[(int)i];
 
-        out_buf.erase(out_buf.begin(),out_buf.begin()+n);
+        out_buf.Delete(0,n);
 
         return n;
     }

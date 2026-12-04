@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -22,10 +22,10 @@ namespace hgl::audio
         uint nfft;                      ///< FFT 长度（≥frame_samples 的 2 的幂）
         uint bin_count;                 ///< 频点数（nfft，含负频率——谱减必须覆盖全部频点）
 
-        std::vector<float> window;      ///< Hann 窗（nfft）
-        std::vector<float> real, imag;  ///< FFT 工作区
-        std::vector<float> noise_floor; ///< 噪声底估计（每频点）
-        std::vector<float> buf;         ///< 输入帧缓冲（nfft）
+        hgl::ValueArray<float> window;  ///< Hann 窗（nfft）
+        hgl::ValueArray<float> real, imag;  ///< FFT 工作区
+        hgl::ValueArray<float> noise_floor; ///< 噪声底估计（每频点）
+        hgl::ValueArray<float> buf;     ///< 输入帧缓冲（nfft）
 
         int noise_frames;               ///< 已参与噪声底更新的帧数（预热期无条件更新）
         float noise_floor_db;           ///< 时域噪声底（dBFS 功率，与 FrameRMSDB 同量纲）
@@ -114,7 +114,7 @@ namespace hgl::audio
         AutoGainControl     agc;
         VoiceActivityDetector vad;
 
-        std::vector<float> ns_out;
+        hgl::ValueArray<float> ns_out;
 
     public:
 

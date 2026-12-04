@@ -1,8 +1,8 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
-#include<map>
-#include<vector>
+#include<hgl/type/OrderedMap.h>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -21,10 +21,29 @@ namespace hgl::audio
     {
         struct Entry
         {
-            std::vector<char> data;
+            hgl::ValueArray<char> data;
+
+            // OrderedMap 的虚函数接口需要值类型可比较（RemoveByValue）
+            bool operator==(const Entry &rhs)const
+            {
+                const int n=data.GetCount();
+
+                if(n!=rhs.data.GetCount())
+                    return(false);
+
+                for(int i=0;i<n;i++)
+                {
+                    if(data[i]!=rhs.data[i])
+                        return(false);
+                }
+
+                return(true);
+            }
+
+            bool operator!=(const Entry &rhs)const{return !(*this==rhs);}
         };
 
-        std::map<uint32,Entry> buf;     ///< 序列号→包
+        OrderedMap<uint32,Entry> buf;     ///< 序列号→包
         uint32 next_seq;                ///< 播放时钟：期望的下一帧序列号
         uint max_buffered;              ///< 最大缓冲帧数（超前包上限）
         bool started;                   ///< 是否已启动（首包决定播放时钟起点）
@@ -53,7 +72,7 @@ namespace hgl::audio
         int Poll(char *out,int out_cap);
 
         uint32 GetNextSeq()const{return next_seq;}      ///< 播放时钟
-        int GetBufferedCount()const{return (int)buf.size();}    ///< 当前缓冲帧数
+        int GetBufferedCount()const{return buf.GetCount();}    ///< 当前缓冲帧数
         bool IsStarted()const{return started;}
     };//class JitterBuffer
 }//namespace hgl::audio

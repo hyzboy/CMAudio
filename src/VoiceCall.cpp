@@ -2,6 +2,7 @@
 #include<hgl/audio/AudioAnalysis.h>
 #include<random>
 #include<cstdint>
+#include<cstring>
 
 namespace hgl::audio
 {
@@ -11,7 +12,7 @@ namespace hgl::audio
         sample_rate=0;
         frame_samples=0;
         loss_rate=0.0f;
-        packet_buf.resize(4000);
+        packet_buf.Resize(4000);
         capture=nullptr;
         policy=nullptr;
         out_cb=nullptr;
@@ -68,8 +69,10 @@ namespace hgl::audio
 
                 if(out_cb)
                 {
-                    std::vector<float> silence(frame_samples,0.0f);
-                    out_cb(silence.data(),frame_samples,out_user);
+                    hgl::ValueArray<float> silence;
+                    silence.Resize((int)frame_samples);
+                    std::memset(silence.GetData(),0,(size_t)frame_samples*sizeof(float));
+                    out_cb(silence.GetData(),frame_samples,out_user);
                 }
 
                 return(true);
@@ -77,8 +80,9 @@ namespace hgl::audio
         }
 
         // 采集一帧（int16 → float）
-        std::vector<int16_t> raw(frame_samples);
-        const int bytes=capture->ReadFrame(raw.data(),(int)frame_samples);
+        hgl::ValueArray<int16_t> raw;
+        raw.Resize((int)frame_samples);
+        const int bytes=capture->ReadFrame(raw.GetData(),(int)frame_samples);
 
         if(bytes<=0)
             return(false);
@@ -88,18 +92,20 @@ namespace hgl::audio
         if((uint)got!=frame_samples)
             return(false);
 
-        std::vector<float> pcm(frame_samples);
+        hgl::ValueArray<float> pcm;
+        pcm.Resize((int)frame_samples);
         for(uint i=0;i<frame_samples;i++)
-            pcm[i]=raw[i]/32768.0f;
+            pcm[i]=raw[(int)i]/32768.0f;
 
         // 发送 + 接收
-        Send(pcm.data(),frame_samples);
+        Send(pcm.GetData(),frame_samples);
 
-        std::vector<float> out(frame_samples);
-        Receive(out.data(),frame_samples);
+        hgl::ValueArray<float> out;
+        out.Resize((int)frame_samples);
+        Receive(out.GetData(),frame_samples);
 
         if(out_cb)
-            out_cb(out.data(),frame_samples,out_user);
+            out_cb(out.GetData(),frame_samples,out_user);
 
         device_active=true;
         return(true);
@@ -111,16 +117,17 @@ namespace hgl::audio
             return(false);
 
         // 1. 预处理：NS → AGC，同时得 VAD
-        std::vector<float> clean(frame_samples);
-        const bool speech=preprocess.Process(pcm,clean.data(),frame_samples);
+        hgl::ValueArray<float> clean;
+        clean.Resize((int)frame_samples);
+        const bool speech=preprocess.Process(pcm,clean.GetData(),frame_samples);
 
         // 2. 编码
-        const int n=codec.Encode(clean.data(),frame_samples,packet_buf.data(),(uint)packet_buf.size());
+        const int n=codec.Encode(clean.GetData(),frame_samples,packet_buf.GetData(),(uint)packet_buf.GetCount());
 
         if(n>0)
         {
             // 3. 入抖动缓冲（本机环回：发送即入接收端缓冲）
-            jitter.Push(seq,packet_buf.data(),n);
+            jitter.Push(seq,packet_buf.GetData(),n);
         }
 
         seq++;
@@ -146,10 +153,10 @@ namespace hgl::audio
         }
 
         // 1. 从抖动缓冲取包
-        const int n=jitter.Poll(packet_buf.data(),(int)packet_buf.size());
+        const int n=jitter.Poll(packet_buf.GetData(),packet_buf.GetCount());
 
         // 2. 解码（无包 → PLC）
-        codec.Decode((n>0)?packet_buf.data():nullptr,n,out,frames);
+        codec.Decode((n>0)?packet_buf.GetData():nullptr,n,out,frames);
 
         return(true);
     }

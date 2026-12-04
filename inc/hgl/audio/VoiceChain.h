@@ -5,7 +5,7 @@
 #include<hgl/audio/ParametricEQ.h>
 #include<hgl/audio/Compressor.h>
 #include<hgl/audio/TimeEffects.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -49,8 +49,8 @@ namespace hgl::audio
 
         float sample_rate;
 
-        std::vector<float> tmp_buf;         ///< 中间缓冲
-        std::vector<float> out_buf;         ///< 输出 FIFO
+        hgl::ValueArray<float> tmp_buf;         ///< 中间缓冲
+        hgl::ValueArray<float> out_buf;         ///< 输出 FIFO
 
     public:
 
@@ -66,7 +66,7 @@ namespace hgl::audio
         void Reset();
 
         void Process(const float *in,int count);
-        int  GetOutputCount()const{return (int)out_buf.size();}
+        int  GetOutputCount()const{return out_buf.GetCount();}
         int  ReadOutput(float *out,int max_count);
 
     private:

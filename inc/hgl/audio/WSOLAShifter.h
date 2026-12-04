@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -30,9 +30,9 @@ namespace hgl::audio
         int   delta_in;                 ///< 输入锚点前进量（= W/stretch）
         int   search;                   ///< 搜索半宽（样本）
 
-        std::vector<float> in_buf;      ///< 输入 FIFO
-        std::vector<float> out_buf;     ///< 输出 FIFO
-        std::vector<float> mid_buf;     ///< pMidBuffer（上一窗口后的 W 样本）
+        hgl::ValueArray<float> in_buf;      ///< 输入 FIFO
+        hgl::ValueArray<float> out_buf;     ///< 输出 FIFO
+        hgl::ValueArray<float> mid_buf;     ///< pMidBuffer（上一窗口后的 W 样本）
         int   in_anchor;                ///< 下一帧输入锚点（in_buf 索引）
         bool  first_frame;              ///< 是否首帧（跳过搜索）
 
@@ -59,7 +59,7 @@ namespace hgl::audio
         void Reset();                   ///< 清空所有状态
 
         void Process(const float *in,int count);    ///< 追加输入
-        int  GetOutputCount()const{return (int)out_buf.size();}
+        int  GetOutputCount()const{return out_buf.GetCount();}
         int  ReadOutput(float *out,int max_count);  ///< 取走输出，返回实际样本数
     };//class WSOLAShifter
 }//namespace hgl::audio

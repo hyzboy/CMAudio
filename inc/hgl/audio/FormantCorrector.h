@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -31,6 +31,6 @@ namespace hgl::audio
         * @return 是否成功
         */
         bool Process(const float *in,const float *shifted,int count,float sample_rate,
-                     std::vector<float> &out);
+                     hgl::ValueArray<float> &out);
     };//class FormantCorrector
 }//namespace hgl::audio
