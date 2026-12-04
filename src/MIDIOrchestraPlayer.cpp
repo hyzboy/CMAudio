@@ -564,7 +564,12 @@ namespace hgl::audio
         state=MIDIOrchestraState::Play;
 
         if(!IsRunning())
+        {
+            // 线程自然结束后句柄尚未回收，CMCore 的 Thread 要求先 Join 才能重新 Start
+            Thread::Join();
+
             Start();
+        }
     }
 
     void MIDIOrchestraPlayer::Pause()

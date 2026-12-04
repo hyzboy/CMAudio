@@ -2,7 +2,7 @@
 // 验证 CaptureSource（mock 模式 + 真实设备路径）与 AudioPlayer 实时源模式（LoadCapture）
 // - mock 模式：无录音设备也可完整验证"捕获→播放"管线
 // - 真实设备路径：有设备则验证真实采集，无设备优雅跳过
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
 #include <cstdint>
 #include <hgl/platform/Platform.h>
@@ -18,22 +18,22 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 static void CheckNear(const char *name, float actual, float expected, float tol)
 {
     const bool ok = std::fabs(actual - expected) <= tol;
-    std::cout << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
-              << " (期望 " << expected << " ±" << tol << ")" << std::endl;
+    hgl::audio::DemoOut() << (ok ? "  [PASS] " : "  [FAIL] ") << name << " = " << actual
+              << " (期望 " << expected << " ±" << tol << ")" << hgl::audio::DemoEndl;
     if(!ok) ++failed;
 }
 
 int main()
 {
-    std::cout << "Capture Player Test (P0)" << std::endl;
-    std::cout << "========================" << std::endl;
+    hgl::audio::DemoOut() << "Capture Player Test (P0)" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "========================" << hgl::audio::DemoEndl;
 
     bool al_ready = openal::InitOpenAL(nullptr, "null", false, false);
 
@@ -44,7 +44,7 @@ int main()
 
     if(!al_ready)
     {
-        std::cout << std::endl << "OpenAL 驱动不可用" << std::endl;
+        hgl::audio::DemoOut() << hgl::audio::DemoEndl << "OpenAL 驱动不可用" << hgl::audio::DemoEndl;
         return 1;
     }
 
@@ -81,7 +81,7 @@ int main()
         CaptureSource src;
         const bool opened = src.Open(16000, 20, AL_FORMAT_MONO16, false);
 
-        std::cout << "  [INFO] 真实录音设备 " << (opened ? "可用" : "不可用（跳过真实采集）") << std::endl;
+        hgl::audio::DemoOut() << "  [INFO] 真实录音设备 " << (opened ? "可用" : "不可用（跳过真实采集）") << hgl::audio::DemoEndl;
 
         if(opened)
         {
@@ -111,9 +111,18 @@ int main()
 
         player.Pause();
         Check("Pause 后状态 == Pause", player.GetPlayState() == PlayState::Pause);
+        Check("Pause 后线程已退出并回收", !player.IsRunning());
+
+        SleepSecond(0.3);              // 留足时间让工作线程真正结束（旧实现不回收句柄，Resume 会重启失败）
 
         player.Resume();
         Check("Resume 后状态 == Play", player.GetPlayState() == PlayState::Play);
+
+        // hgl::Thread 要求先 Join 才能重新 Start；未 Join 时 Start 只告警并失败，
+        // 状态看似 Play 但没有工作线程 alSourcePlay / 回填缓冲，实际是静音。
+        Check("Resume 后工作线程在运行", player.IsRunning());
+        SleepSecond(0.15);
+        Check("Resume 后线程恢复发声", player.GetSourceState() == AL_PLAYING);
 
         player.Stop();
         Check("Stop 后状态 == None", player.GetPlayState() == PlayState::None);
@@ -121,6 +130,7 @@ int main()
         // 二次 Play（Playback 重新预填 + 重新开始采集）
         player.Play(true);
         Check("二次 Play 状态 == Play", player.GetPlayState() == PlayState::Play);
+        Check("二次 Play 工作线程在运行", player.IsRunning());
         SleepSecond(0.05);
         player.Stop();
         Check("二次 Stop 状态 == None", player.GetPlayState() == PlayState::None);
@@ -130,20 +140,20 @@ int main()
     {
         AudioPlayer player;
         const bool ok = player.LoadCapture(16000, 20, false);
-        std::cout << "  [INFO] LoadCapture(真实设备) " << (ok ? "成功" : "失败（无设备，符合预期）") << std::endl;
+        hgl::audio::DemoOut() << "  [INFO] LoadCapture(真实设备) " << (ok ? "成功" : "失败（无设备，符合预期）") << hgl::audio::DemoEndl;
         if(ok)
             player.Stop();
     }
 
     openal::CloseOpenAL();
 
-    std::cout << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl;
     if(failed == 0)
     {
-        std::cout << "全部通过" << std::endl;
+        hgl::audio::DemoOut() << "全部通过" << hgl::audio::DemoEndl;
         return 0;
     }
 
-    std::cout << failed << " 项失败" << std::endl;
+    hgl::audio::DemoOut() << failed << " 项失败" << hgl::audio::DemoEndl;
     return 1;
 }

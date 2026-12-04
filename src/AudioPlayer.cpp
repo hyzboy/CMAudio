@@ -346,7 +346,17 @@ namespace hgl::audio
         loop=_loop;
 
         if(play_state.load()==PlayState::None||play_state.load()==PlayState::Pause)      //未启动线程
+        {
+            lock.Unlock();
+
+            // Execute 在 None/Pause 分支会退出工作循环，但 CMCore 的 Thread 必须先 Join 回收句柄
+            // 才能重新 Start（否则 Start 只告警并失败，播放不再推进）；Join 不能持锁：
+            // 线程收尾时需要拿到 lock。
+            Thread::Join();
             Start();
+
+            lock.Lock();
+        }
 
         Playback();            //Execute执行有检测Lock，所以不必担心该操作会引起线程冲突
 
@@ -385,6 +395,10 @@ namespace hgl::audio
             play_state=PlayState::Pause;
 
         lock.Unlock();
+
+        // 等待工作线程观察到 Pause 后退出并回收句柄；Play/Resume 依赖"已 Join"这一前提。
+        // 若在 WorkerThread 内被调用，Thread::Join 直接返回 false，不会自锁。
+        Thread::Join();
     }
 
     /**
@@ -398,9 +412,16 @@ namespace hgl::audio
 
         if(play_state.load()==PlayState::Pause)
         {
+            lock.Unlock();
+
+            // 顺序不可颠倒：先置 Play 再 Join 会让线程看不到退出条件而永不结束。
+            Thread::Join();
+
+            lock.Lock();
+
             play_state=PlayState::Play;
 
-            Thread::Start();
+            Start();
         }
 
         lock.Unlock();

@@ -55,6 +55,10 @@ midi.SetChannelMute(1, true);         // 静音通道 1
 midi.SetChannelSolo(2, true);         // 独奏通道 2
 ```
 
+> 线程约定：两个播放器都派生自 `hgl::Thread`，重新播放前必须先 `Join()` 回收上一次已结束的线程，
+> 否则 `Start()` 会被拒绝（`must be joined before restart`）而只剩状态机在跑。详见
+> [core-engine.md](core-engine.md) 的「线程生命周期约定」。
+
 ## MIDIOrchestraPlayer（管弦乐 3D 布局）
 
 `MIDIOrchestraPlayer` 在 MIDIPlayer 基础上，把各通道乐器摆到 3D 空间，模拟管弦乐队声场：

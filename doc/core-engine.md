@@ -98,6 +98,28 @@ PlayState s = bgm.GetPlayState();           // None/Play/Pause/Exit
 位置/朝向/距离等 3D 属性通过内嵌的 `AudioSource` 转发（`SetPosition` 等），
 与 `AudioSource` 用法一致。
 
+## 线程生命周期约定（hgl::Thread）
+
+`AudioPlayer`、`MIDIPlayer`、`MIDIOrchestraPlayer` 均派生自 `hgl::Thread`。CMCore 的线程实现要求
+**句柄回收（Join）之后才能重新 `Start()`**：若上一次 `Execute()` 已经返回而没人调用过 `Join()`，
+`Start()` 只打印 `Thread::Start() error, thread must be joined before restart.` 并失败——
+此时播放器状态机看起来正常（`GetPlayState()==Play`），但已没有线程回填缓冲，表现为无声、淡入淡出失效。
+
+`AudioPlayer` 各控制接口对线程的动作：
+
+| 调用 | 线程动作 | 说明 |
+| --- | --- | --- |
+| `Play()` | `Join()` -> `Start()` | 仅在 `None`/`Pause`（线程已结束）时重启；`Join` 期间必须放开 `lock`，否则与 `Execute()` 收尾互锁 |
+| `Pause()` | 置位后 `Join()` | 等待工作线程看到 `Pause` 并结束，句柄即时回收，`Resume()`/`Play()` 才能可靠重启 |
+| `Resume()` | `Join()` -> 置 `Play` -> `Start()` | 顺序不可颠倒：先置 `Play` 会让线程看不到退出条件而永不结束，`Join` 将一直等待 |
+| `Stop()` | `StopAndJoin()` | 置 `Exit` 后由基类等待线程结束并回收句柄 |
+
+`MIDIPlayer::Execute()` 在 `Pause` 状态下不退出（继续轮询），因此它只在 `!IsRunning()`（自然结束后）才补一次
+`Join()`+`Start()`；`MIDIOrchestraPlayer::Play()` 同样在 `!IsRunning()` 分支里先 `Join()`。
+
+自检：运行 `capture_player_test`，日志中不应出现 `must be joined before restart`；其中
+`Pause 后线程已退出并回收`、`Resume 后工作线程在运行`、`Resume 后线程恢复发声` 三条断言直接覆盖该契约。
+
 ## AudioSource（发声源）
 
 `AudioSource` 是 OpenAL source 的封装，一个源绑定一个 `AudioBuffer` 播放：

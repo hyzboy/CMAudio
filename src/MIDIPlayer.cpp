@@ -292,8 +292,17 @@ namespace hgl::audio
 
         loop=_loop;
 
-        if(play_state.load()==MIDIPlayState::None||play_state.load()==MIDIPlayState::Pause)
+        // Pause 期间线程仍在轮询，无需重启；自然结束后线程已退出，
+        // 而 CMCore 的 Thread 必须先 Join 回收句柄才能重新 Start，否则再次播放没有工作线程推进缓冲区。
+        if(!Thread::IsRunning())
+        {
+            if(play_state.load()==MIDIPlayState::Exit)
+                play_state=MIDIPlayState::Play;         // 新线程首轮看到 Exit 会立刻退出
+
+            Thread::Join();
+
             Start();
+        }
 
         Playback();
 
@@ -347,7 +356,13 @@ namespace hgl::audio
         {
             play_state=MIDIPlayState::Play;
 
-            Thread::Start();
+            // 线程还活着时由它自己轮询到 Play 即可；已退出（如自然结束后再 Pause）才需要重启
+            if(!Thread::IsRunning())
+            {
+                Thread::Join();
+
+                Thread::Start();
+            }
         }
 
         lock.Unlock();
@@ -552,7 +567,7 @@ namespace hgl::audio
     const char* MIDIPlayer::GetSoundFont()const
     {
         if(!midi_config)return nullptr;
-        if(!current_soundfont.empty())
+        if(!current_soundfont.IsEmpty())
             return current_soundfont.c_str();
         if(midi_config->GetDefaultBank)
             return midi_config->GetDefaultBank();
@@ -566,7 +581,7 @@ namespace hgl::audio
 
     const char* MIDIPlayer::GetBankFile()const
     {
-        if(!current_bank_file.empty())
+        if(!current_bank_file.IsEmpty())
             return current_bank_file.c_str();
         if(midi_config && midi_config->GetDefaultBank)
             return midi_config->GetDefaultBank();
