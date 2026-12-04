@@ -1,7 +1,7 @@
 #include "preprocessor.hpp"
 #include "quadrature_order.hpp"
 
-#include <stdexcept>
+#include <hgl/log/Log.h>
 
 namespace lebedev
 {
@@ -9,7 +9,7 @@ namespace lebedev
 constexpr unsigned int number_of_rules = 65;
 
 constexpr unsigned int n_orders = 65;
-constexpr std::array<bool, n_orders> rule_availability_table
+constexpr bool rule_availability_table[n_orders]
     = {true,    true,    true,    true,    true,    true,    true,    true,    true,    true,
        true,    true,    true,    true,    true,    false,   true,    false,   false,   true, 
        false,   false,   true,    false,   false,   true,    false,   false,   true,    false,
@@ -20,7 +20,7 @@ constexpr std::array<bool, n_orders> rule_availability_table
 
 
 
-constexpr std::array<unsigned int, n_orders> rule_precision_table
+constexpr unsigned int rule_precision_table[n_orders]
     = {   3,   5,   7,   9,  11,  13,  15,  17,  19,  21,
          23,  25,  27,  29,  31,  33,  35,  37,  39,  41,
          43,  45,  47,  49,  51,  53,  55,  57,  59,  61,
@@ -31,7 +31,7 @@ constexpr std::array<unsigned int, n_orders> rule_precision_table
 
 
 
-constexpr std::array<QuadratureOrder, n_orders> order_enum_table
+constexpr QuadratureOrder order_enum_table[n_orders]
     = { QuadratureOrder::order_6,
         QuadratureOrder::order_14,
         QuadratureOrder::order_26,
@@ -105,7 +105,10 @@ LEBEDEV_EXTERNAL_LINKAGE
 QuadratureOrder get_rule_order(unsigned int rule_number)
 {
     if (rule_number >= number_of_rules)
-        throw std::invalid_argument("Requested order of a rule which exceeds number of rules");
+    {
+        GLogError(u8"lebedev: rule_number %u 超出规则数量", rule_number);
+        return static_cast<QuadratureOrder>(0);
+    }
 
     return order_enum_table[rule_number];
 }
@@ -116,7 +119,10 @@ LEBEDEV_EXTERNAL_LINKAGE
 bool get_rule_availability(unsigned int rule_number)
 {
     if (rule_number >= number_of_rules)
-        throw std::invalid_argument("Requested availability of a rule which exceeds number of rules");
+    {
+        GLogError(u8"lebedev: rule_number %u 超出规则数量", rule_number);
+        return false;
+    }
 
     return rule_availability_table[rule_number];
 }
@@ -127,7 +133,10 @@ LEBEDEV_EXTERNAL_LINKAGE
 unsigned int get_rule_precision(unsigned int rule_number)
 {
     if (rule_number >= number_of_rules)
-        throw std::invalid_argument("Requested precision of a rule which exceeds number of rules");
+    {
+        GLogError(u8"lebedev: rule_number %u 超出规则数量", rule_number);
+        return 0;
+    }
     
     return rule_precision_table[rule_number];
 }
@@ -268,7 +277,10 @@ QuadratureOrder get_order_enum(unsigned int quadrature_order)
     else if (quadrature_order == 5810)
         return QuadratureOrder::order_5810;
     else
-        throw std::invalid_argument("Requested enum for lebedev order which does not exist");
+    {
+        GLogError(u8"lebedev: 不存在的求积阶数 %u", quadrature_order);
+        return static_cast<QuadratureOrder>(0);
+    }
 }
 
 } // namespace lebedev

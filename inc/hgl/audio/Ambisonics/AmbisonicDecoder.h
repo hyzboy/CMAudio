@@ -3,7 +3,7 @@
 #include<hgl/audio/Ambisonics/AmbisonicComponent.h>
 #include<hgl/audio/Ambisonics/AmbisonicSpeaker.h>
 #include<hgl/audio/Ambisonics/BFormat.h>
-#include<vector>
+#include<hgl/type/PtrArray.h>
 
 namespace hgl::audio
 {
@@ -52,7 +52,7 @@ namespace hgl::audio
         void Process(BFormat *input,uint32 samples,AmbisonicBuffer &output)
         {
             for(uint32 i=0;i<speakerCount;i++)
-                speakers[i].Process(input,samples,output[i]);
+                speakers[(int)i].Process(input,samples,output[i]);
         }
 
         SpeakersPreset GetSpeakerSetUp()const{return speakersPreset;}
@@ -61,23 +61,23 @@ namespace hgl::audio
         void SetSpeakerPosition(uint32 speaker,const SphericalPosition &position)
         {
             if(speaker<speakerCount)
-                speakers[speaker].SetPosition(position);
+                speakers[(int)speaker].SetPosition(position);
         }
 
         SphericalPosition GetSpeakerPosition(uint32 speaker)const
         {
-            return (speaker<speakerCount)?speakers[speaker].GetPosition():SphericalPosition();
+            return (speaker<speakerCount)?speakers[(int)speaker].GetPosition():SphericalPosition();
         }
 
         void SetSpeakerOrderWeight(uint32 speaker,uint32 _order,float weight)
         {
             if(speaker<speakerCount)
-                speakers[speaker].SetOrderWeight(_order,weight);
+                speakers[(int)speaker].SetOrderWeight(_order,weight);
         }
 
         float GetSpeakerOrderWeight(uint32 speaker,uint32 _order)const
         {
-            return (speaker<speakerCount)?speakers[speaker].GetOrderWeight(_order):0.0f;
+            return (speaker<speakerCount)?speakers[(int)speaker].GetOrderWeight(_order):0.0f;
         }
 
         void SetSpeakerCoefficient(uint32 speaker,uint32 channel,float coefficient)
@@ -86,13 +86,13 @@ namespace hgl::audio
             {
                 // 通过实体设置：直接改系数需要额外接口，用 order weight 近似场景
                 // 这里提供显式覆盖（通过重新定位实现复杂，保留基础版）
-                speakers[speaker].SetCoefficient(channel,coefficient);
+                speakers[(int)speaker].SetCoefficient(channel,coefficient);
             }
         }
 
         float GetSpeakerCoefficient(uint32 speaker,uint32 channel)const
         {
-            return (speaker<speakerCount)?speakers[speaker].GetCoefficient(channel):0.0f;
+            return (speaker<speakerCount)?speakers[(int)speaker].GetCoefficient(channel):0.0f;
         }
 
         bool IsLoaded()const{return isLoaded;}
@@ -105,7 +105,7 @@ namespace hgl::audio
 
         SpeakersPreset speakersPreset=SpeakersPreset::COUNT;
         uint32 speakerCount=0;
-        std::vector<AmbisonicSpeaker> speakers;
+        hgl::PtrArray<AmbisonicSpeaker> speakers;
         bool isLoaded=false;
     };
 }//namespace hgl::audio

@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include<hgl/audio/Ambisonics/AmbisonicTypes.h>
-#include<vector>
+#include<hgl/type/PtrArray.h>
 #include<cstring>
 
 namespace hgl::audio
@@ -74,8 +74,8 @@ namespace hgl::audio
         struct Vertex
         {
             Vec3 position;
-            std::vector<float> left_ir;
-            std::vector<float> right_ir;
+            hgl::ValueArray<float> left_ir;
+            hgl::ValueArray<float> right_ir;
             float left_delay=0.0f;
             float right_delay=0.0f;
         };
@@ -104,8 +104,8 @@ namespace hgl::audio
         uint32 GetIRLength()const override{return header.ir_length;}
         uint32 GetSampleRate()const override{return header.sample_rate;}
 
-        uint32 GetVertexCount()const override{return (uint32)vertices.size();}
-        uint32 GetFaceCount()const override{return (uint32)faces.size();}
+        uint32 GetVertexCount()const override{return (uint32)vertices.GetCount();}
+        uint32 GetFaceCount()const override{return (uint32)faces.GetCount();}
 
         SamplingMode GetSamplingMode()const override{return sampling_mode;}
         void SetSamplingMode(SamplingMode mode)override{sampling_mode=mode;}
@@ -140,8 +140,8 @@ namespace hgl::audio
             uint32 index_count=0;
         } header;
 
-        std::vector<Vertex> vertices;
-        std::vector<Face> faces;
+        hgl::PtrArray<Vertex> vertices;
+        hgl::ValueArray<Face> faces;
 
         SamplingMode sampling_mode=SamplingMode::NearestNeighbor;
         bool loaded=false;

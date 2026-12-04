@@ -4,8 +4,7 @@
 #include "preprocessor.hpp"
 #include "quadrature_order.hpp"
 
-#include <vector>
-#include <functional>
+#include <hgl/type/ValueArray.h>
 
 /**
  * \namespace lebedev
@@ -17,15 +16,27 @@ namespace lebedev {
  * \brief Contains Lebedev quadrature points and has functions to evaluate
  * numerical integrals on the unit sphere.
  */
+/** \brief vector of doubles (namespace-scope alias shared with GeneratorPoint) */
+using vec = hgl::ValueArray<double>;
+
+/** \brief x/y/z/weights of one Lebedev quadrature rule. */
+struct LebedevCoords
+{
+    vec x;
+    vec y;
+    vec z;
+    vec w;
+};
+
 class QuadraturePoints 
 {
 public:
     /** \brief vector of doubles */
-    using vec = std::vector<double>;
-    /** \brief scalar_function */
-    using scalar_function = std::function<double(double, double, double)>;
-    /** \brief vector of doubles */
-    using vector_function = std::function<vec(const vec&, const vec&, const vec&)>;
+    using vec = hgl::ValueArray<double>;
+    /** \brief scalar_function (无捕获 lambda 或函数指针) */
+    using scalar_function = double (*)(double, double, double);
+    /** \brief vector_function */
+    using vector_function = vec (*)(const vec&, const vec&, const vec&);
 
     /** \brief Calculates set of quadrature points based on integration order */
     QuadraturePoints(QuadratureOrder quad_order);

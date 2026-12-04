@@ -1,10 +1,12 @@
 ﻿#pragma once
 
 #include <cmath>
-#include <numbers>
 
 namespace hgl::audio
 {
+    /** 圆周率（替代 std::numbers::pi_v，避免引入 <numbers>） */
+    inline constexpr float Interp_PI = 3.14159265358979323846f;
+
     /**
      * 插值算法类型枚举
      * Interpolation algorithm type enum
@@ -52,7 +54,7 @@ namespace hgl::audio
          */
         static inline float Cosine(float v0, float v1, float t)
         {
-            float t2 = (1.0f - std::cos(t * std::numbers::pi_v<float>)) * 0.5f;
+            float t2 = (1.0f - std::cos(t * Interp_PI)) * 0.5f;
             return Linear(v0, v1, t2);
         }
 
@@ -132,7 +134,7 @@ namespace hgl::audio
         {
             // 等功率：fade_out=cos(θ), fade_in=sin(θ)，θ∈[0,π/2]
             // 在 t=0.5 时 cos=sin=√0.5≈0.707，加权和满足感知音量连续
-            const float angle = t * std::numbers::pi_v<float> * 0.5f;
+            const float angle = t * Interp_PI * 0.5f;
             return v0 * std::cos(angle) + v1 * std::sin(angle);
         }
 
@@ -152,7 +154,7 @@ namespace hgl::audio
          */
         static inline void CrossfadeGain(float t, float &gain_a, float &gain_b)
         {
-            const float angle = std::clamp(t, 0.0f, 1.0f) * std::numbers::pi_v<float> * 0.5f;
+            const float angle = std::clamp(t, 0.0f, 1.0f) * Interp_PI * 0.5f;
             gain_a = std::cos(angle);
             gain_b = std::sin(angle);
         }

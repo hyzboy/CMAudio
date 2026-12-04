@@ -1,6 +1,8 @@
 #include "preprocessor.hpp"
 #include "generator_point.hpp"
 
+#include <hgl/log/Log.h>
+
 namespace lebedev {
 
 using OhPointGen = OctahedralPointGeneration;
@@ -20,9 +22,9 @@ void generate_oh_symmetric_points<OhPointGen::points_6>
     assert((a == 1) && (b == 0) && (c == 0) 
             && "6 point symmetry must have one nonzero component");
 
-    x.insert(x.end(), { a, -a,  0,  0,  0,  0});
-    y.insert(y.end(), { 0,  0,  a, -a,  0,  0});
-    z.insert(z.end(), { 0,  0,  0,  0,  a, -a});
+    x.Add(vec{ a, -a,  0,  0,  0,  0});
+    y.Add(vec{ 0,  0,  a, -a,  0,  0});
+    z.Add(vec{ 0,  0,  0,  0,  a, -a});
 }
 
 
@@ -35,9 +37,9 @@ void generate_oh_symmetric_points<OhPointGen::points_12>
     assert((b == 0) && (c == 0)
            && "12 point symmetry has two components which are the same");
 
-    x.insert(x.end(), { 0,  0,  0,  0,  a, -a,  a, -a,  a, -a,  a, -a});
-    y.insert(y.end(), { a, -a,  a, -a,  0,  0,  0,  0,  a,  a, -a, -a});
-    z.insert(z.end(), { a,  a, -a, -a,  a,  a, -a, -a,  0,  0,  0,  0});
+    x.Add(vec{ 0,  0,  0,  0,  a, -a,  a, -a,  a, -a,  a, -a});
+    y.Add(vec{ a, -a,  a, -a,  0,  0,  0,  0,  a,  a, -a, -a});
+    z.Add(vec{ a,  a, -a, -a,  a,  a, -a, -a,  0,  0,  0,  0});
 }
 
 
@@ -49,9 +51,9 @@ void generate_oh_symmetric_points<OhPointGen::points_8>
     assert((b == 0) && (c == 0)
             && "8 point symmetry has all three components which are the same");
 
-    x.insert(x.end(), { a, -a,  a, -a,  a, -a,  a, -a});
-    y.insert(y.end(), { a,  a, -a, -a,  a,  a, -a, -a});
-    z.insert(z.end(), { a,  a,  a,  a, -a, -a, -a, -a});
+    x.Add(vec{ a, -a,  a, -a,  a, -a,  a, -a});
+    y.Add(vec{ a,  a, -a, -a,  a,  a, -a, -a});
+    z.Add(vec{ a,  a,  a,  a, -a, -a, -a, -a});
 }
 
 
@@ -63,13 +65,13 @@ void generate_oh_symmetric_points<OhPointGen::points_24>
     assert((c == 0)
             && "24 points symmetry has form (a, a, b), so c = 0");
     
-    x.insert(x.end(), { a, -a,  a, -a,  a, -a,  a, -a,  a, -a,  a, -a});
-    y.insert(y.end(), { a,  a, -a, -a,  a,  a, -a, -a,  b,  b, -b, -b});
-    z.insert(z.end(), { b,  b,  b,  b, -b, -b, -b, -b,  a,  a,  a,  a});
+    x.Add(vec{ a, -a,  a, -a,  a, -a,  a, -a,  a, -a,  a, -a});
+    y.Add(vec{ a,  a, -a, -a,  a,  a, -a, -a,  b,  b, -b, -b});
+    z.Add(vec{ b,  b,  b,  b, -b, -b, -b, -b,  a,  a,  a,  a});
 
-    x.insert(x.end(), { a, -a,  a, -a,  b, -b,  b, -b,  b, -b,  b, -b});
-    y.insert(y.end(), { b,  b, -b, -b,  a,  a, -a, -a,  a,  a, -a, -a});
-    z.insert(z.end(), {-a, -a, -a, -a,  a,  a,  a,  a, -a, -a, -a, -a});
+    x.Add(vec{ a, -a,  a, -a,  b, -b,  b, -b,  b, -b,  b, -b});
+    y.Add(vec{ b,  b, -b, -b,  a,  a, -a, -a,  a,  a, -a, -a});
+    z.Add(vec{-a, -a, -a, -a,  a,  a,  a,  a, -a, -a, -a, -a});
 }
 
 
@@ -81,13 +83,13 @@ void generate_oh_symmetric_points<OhPointGen::points_24_axis>
     assert((c == 0)
             && "24 points symmetry (axis) has form (a, b, 0), so c = 0");
 
-    x.insert(x.end(), { a, -a,  a, -a,  b, -b,  b, -b,  a, -a,  a, -a});
-    y.insert(y.end(), { b,  b, -b, -b,  a,  a, -a, -a,  0,  0,  0,  0});
-    z.insert(z.end(), { 0,  0,  0,  0,  0,  0,  0,  0,  b,  b, -b, -b});
+    x.Add(vec{ a, -a,  a, -a,  b, -b,  b, -b,  a, -a,  a, -a});
+    y.Add(vec{ b,  b, -b, -b,  a,  a, -a, -a,  0,  0,  0,  0});
+    z.Add(vec{ 0,  0,  0,  0,  0,  0,  0,  0,  b,  b, -b, -b});
 
-    x.insert(x.end(), { b, -b,  b, -b,  0,  0,  0,  0,  0,  0,  0,  0});
-    y.insert(y.end(), { 0,  0,  0,  0,  a, -a,  a, -a,  b, -b,  b, -b});
-    z.insert(z.end(), { a,  a, -a, -a,  b,  b, -b, -b,  a,  a, -a, -a});
+    x.Add(vec{ b, -b,  b, -b,  0,  0,  0,  0,  0,  0,  0,  0});
+    y.Add(vec{ 0,  0,  0,  0,  a, -a,  a, -a,  b, -b,  b, -b});
+    z.Add(vec{ a,  a, -a, -a,  b,  b, -b, -b,  a,  a, -a, -a});
 }
 
 
@@ -96,21 +98,21 @@ template <>
 void generate_oh_symmetric_points<OhPointGen::points_48>
 (double a, double b, double c, vec &x, vec &y, vec &z)
 {
-    x.insert(x.end(), { a, -a,  a, -a,  a, -a,  a, -a,  a, -a,  a, -a});
-    y.insert(y.end(), { b,  b, -b, -b,  b,  b, -b, -b,  c,  c, -c, -c});
-    z.insert(z.end(), { c,  c,  c,  c, -c, -c, -c, -c,  b,  b,  b,  b});
+    x.Add(vec{ a, -a,  a, -a,  a, -a,  a, -a,  a, -a,  a, -a});
+    y.Add(vec{ b,  b, -b, -b,  b,  b, -b, -b,  c,  c, -c, -c});
+    z.Add(vec{ c,  c,  c,  c, -c, -c, -c, -c,  b,  b,  b,  b});
 
-    x.insert(x.end(), { a, -a,  a, -a,  b, -b,  b, -b,  b, -b,  b, -b});
-    y.insert(y.end(), { c,  c, -c, -c,  a,  a, -a, -a,  a,  a, -a, -a});
-    z.insert(z.end(), {-b, -b, -b, -b,  c,  c,  c,  c, -c, -c, -c, -c});
+    x.Add(vec{ a, -a,  a, -a,  b, -b,  b, -b,  b, -b,  b, -b});
+    y.Add(vec{ c,  c, -c, -c,  a,  a, -a, -a,  a,  a, -a, -a});
+    z.Add(vec{-b, -b, -b, -b,  c,  c,  c,  c, -c, -c, -c, -c});
 
-    x.insert(x.end(), { b, -b,  b, -b,  b, -b,  b, -b,  c, -c,  c, -c});
-    y.insert(y.end(), { c,  c, -c, -c,  c,  c, -c, -c,  a,  a, -a, -a});
-    z.insert(z.end(), { a,  a,  a,  a, -a, -a, -a, -a,  b,  b,  b,  b});
+    x.Add(vec{ b, -b,  b, -b,  b, -b,  b, -b,  c, -c,  c, -c});
+    y.Add(vec{ c,  c, -c, -c,  c,  c, -c, -c,  a,  a, -a, -a});
+    z.Add(vec{ a,  a,  a,  a, -a, -a, -a, -a,  b,  b,  b,  b});
 
-    x.insert(x.end(), { c, -c,  c, -c,  c, -c,  c, -c,  c, -c,  c, -c});
-    y.insert(y.end(), { a,  a, -a, -a,  b,  b, -b, -b,  b,  b, -b, -b});
-    z.insert(z.end(), {-b, -b, -b, -b,  a,  a,  a,  a, -a, -a, -a, -a});
+    x.Add(vec{ c, -c,  c, -c,  c, -c,  c, -c,  c, -c,  c, -c});
+    y.Add(vec{ a,  a, -a, -a,  b,  b, -b, -b,  b,  b, -b, -b});
+    z.Add(vec{-b, -b, -b, -b,  a,  a,  a,  a, -a, -a, -a, -a});
 }
 
 
@@ -145,9 +147,10 @@ void GeneratorPoint::generate_quadrature_points(vec &x, vec &y, vec &z, vec &w) 
         n_points = 48;
     } else 
     {
-        throw std::invalid_argument("Not a valid octahedral generating rule");
+        GLogError(u8"lebedev: 无效的八面体生成规则");
+        return;
     }
-    w.insert(w.end(), n_points, weight);
+    w.AppendCopies(weight, (int)n_points);
 }
 
 } // namespace lebedev

@@ -17,10 +17,10 @@ namespace hgl::audio
         return n;
     }
 
-    void Convolver::CopyAndPad(std::vector<float> &dest,const float *src,uint32 src_size)
+    void Convolver::CopyAndPad(hgl::ValueArray<float> &dest,const float *src,uint32 src_size)
     {
-        std::memcpy(dest.data(),src,src_size*sizeof(float));
-        std::memset(dest.data()+src_size,0,(dest.size()-src_size)*sizeof(float));
+        std::memcpy(dest.GetData(),src,src_size*sizeof(float));
+        std::memset(dest.GetData()+src_size,0,((uint32)dest.GetCount()-src_size)*sizeof(float));
     }
 
     void Convolver::ComplexMultiplyAccumulate(float *re,float *im,
@@ -63,8 +63,8 @@ namespace hgl::audio
     {
         for(uint32 i=0;i<_segCount;i++)
         {
-            delete _segments[i];
-            delete _segmentsIR[i];
+            delete _segments[(int)i];
+            delete _segmentsIR[(int)i];
         }
 
         _blockSize=0;
@@ -72,15 +72,15 @@ namespace hgl::audio
         _segCount=0;
         _fftComplexSize=0;
 
-        _segments.clear();
-        _segmentsIR.clear();
-        _fftBuffer.clear();
+        _segments.Clear();
+        _segmentsIR.Clear();
+        _fftBuffer.Clear();
         _fft.Initialize(0);
         _preMultiplied.Release();
         _conv.Release();
-        _overlap.clear();
+        _overlap.Clear();
         _current=0;
-        _inputBuffer.clear();
+        _inputBuffer.Clear();
         _inputBufferFill=0;
     }
 
@@ -105,11 +105,11 @@ namespace hgl::audio
 
         // FFT
         _fft.Initialize(_segSize);
-        _fftBuffer.resize(_segSize);
+        _fftBuffer.Resize((int)_segSize);
 
         // 输入段
         for(uint32 i=0;i<_segCount;i++)
-            _segments.push_back(new SplitComplex(_fftComplexSize));
+            _segments.Add(new SplitComplex(_fftComplexSize));
 
         // IR 段
         for(uint32 i=0;i<_segCount;i++)
@@ -120,18 +120,22 @@ namespace hgl::audio
             const uint32 size_copy=(remaining>=_blockSize)?_blockSize:remaining;
 
             CopyAndPad(_fftBuffer,&ir[i*_blockSize],size_copy);
-            _fft.Forward(_fftBuffer.data(),*segment);
+            _fft.Forward(_fftBuffer.GetData(),*segment);
 
-            _segmentsIR.push_back(segment);
+            _segmentsIR.Add(segment);
         }
 
         // 卷积缓冲
         _preMultiplied.Resize(_fftComplexSize,true);
         _conv.Resize(_fftComplexSize,true);
-        _overlap.resize(_blockSize);
+
+        // _overlap/_inputBuffer 会被整块读取，初始化清零（语义等价 vector::resize 的值初始化）
+        _overlap.Resize((int)_blockSize);
+        std::memset(_overlap.GetData(),0,_blockSize*sizeof(float));
 
         // 输入缓冲
-        _inputBuffer.resize(_blockSize);
+        _inputBuffer.Resize((int)_blockSize);
+        std::memset(_inputBuffer.GetData(),0,_blockSize*sizeof(float));
         _inputBufferFill=0;
 
         // 当前位置
@@ -156,12 +160,12 @@ namespace hgl::audio
             const uint32 processing=std::min(len-processed,_blockSize-_inputBufferFill);
             const uint32 input_buffer_pos=_inputBufferFill;
 
-            std::memcpy(_inputBuffer.data()+input_buffer_pos,input+processed,processing*sizeof(float));
+            std::memcpy(_inputBuffer.GetData()+input_buffer_pos,input+processed,processing*sizeof(float));
 
             // 正变换：Forward 整个 blockSize 块（HiFi-LoFi 原版语义——
             // 复制完整 _inputBuffer 而非 processing 个；Amplitude 改 processing 是其 bug）
-            CopyAndPad(_fftBuffer,_inputBuffer.data(),_blockSize);
-            _fft.Forward(_fftBuffer.data(),*_segments[_current]);
+            CopyAndPad(_fftBuffer,_inputBuffer.GetData(),_blockSize);
+            _fft.Forward(_fftBuffer.GetData(),*_segments[(int)_current]);
 
             // 复数乘法累加
             if(input_buffer_was_empty)
@@ -173,18 +177,18 @@ namespace hgl::audio
                     const uint32 index_ir=i;
                     const uint32 index_audio=(_current+i)%_segCount;
 
-                    ComplexMultiplyAccumulate(_preMultiplied,*_segmentsIR[index_ir],*_segments[index_audio]);
+                    ComplexMultiplyAccumulate(_preMultiplied,*_segmentsIR[(int)index_ir],*_segments[(int)index_audio]);
                 }
             }
 
             _conv.CopyFrom(_preMultiplied);
-            ComplexMultiplyAccumulate(_conv,*_segmentsIR[0],*_segments[_current]);
+            ComplexMultiplyAccumulate(_conv,*_segmentsIR[0],*_segments[(int)_current]);
 
             // 逆变换
-            _fft.Backward(_fftBuffer.data(),_conv);
+            _fft.Backward(_fftBuffer.GetData(),_conv);
 
             // 重叠相加
-            Sum(output+processed,_fftBuffer.data()+input_buffer_pos,_overlap.data()+input_buffer_pos,processing);
+            Sum(output+processed,_fftBuffer.GetData()+input_buffer_pos,_overlap.GetData()+input_buffer_pos,processing);
 
             // 输入缓冲满 → 下一块
             _inputBufferFill+=processing;
@@ -192,11 +196,11 @@ namespace hgl::audio
             if(_inputBufferFill==_blockSize)
             {
                 // 输入缓冲清空
-                std::memset(_inputBuffer.data(),0,_blockSize*sizeof(float));
+                std::memset(_inputBuffer.GetData(),0,_blockSize*sizeof(float));
                 _inputBufferFill=0;
 
                 // 保存重叠
-                std::memcpy(_overlap.data(),_fftBuffer.data()+_blockSize,_blockSize*sizeof(float));
+                std::memcpy(_overlap.GetData(),_fftBuffer.GetData()+_blockSize,_blockSize*sizeof(float));
 
                 // 更新当前段
                 _current=(_current>0)?(_current-1):(_segCount-1);

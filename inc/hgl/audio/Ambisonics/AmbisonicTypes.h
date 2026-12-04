@@ -1,8 +1,9 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
+#include<hgl/type/ValueArray.h>
+#include<hgl/type/PtrArray.h>
 #include<cmath>
-#include<vector>
 #include<cstring>
 
 namespace hgl::audio
@@ -59,20 +60,42 @@ namespace hgl::audio
         explicit AudioChannel(uint32 size){resize(size);}
         AudioChannel(uint32 size,float value){resize(size,value);}
 
-        uint32 size()const{return (uint32)_data.size();}
-        void resize(uint32 n){_data.resize(n);}
-        void resize(uint32 n,float v){_data.resize(n,v);}
+        uint32 size()const{return (uint32)_data.GetCount();}
 
-        float *begin(){return _data.data();}
-        const float *begin()const{return _data.data();}
+        void resize(uint32 n)
+        {
+            _data.Resize((int)n);
+        }
 
-        float *end(){return _data.data()+_data.size();}
-        const float *end()const{return _data.data()+_data.size();}
+        void resize(uint32 n,float v)
+        {
+            const uint32 old=(uint32)_data.GetCount();
 
-        void clear(){std::fill(_data.begin(),_data.end(),0.0f);}
+            _data.Resize((int)n);
 
-        float &operator[](uint32 index){return _data[index];}
-        const float &operator[](uint32 index)const{return _data[index];}
+            float *d=_data.GetData();
+
+            for(uint32 i=old;i<n;i++)
+                d[i]=v;
+        }
+
+        float *begin(){return _data.GetData();}
+        const float *begin()const{return _data.GetData();}
+
+        float *end(){return _data.GetData()+_data.GetCount();}
+        const float *end()const{return _data.GetData()+_data.GetCount();}
+
+        void clear()
+        {
+            const uint32 n=(uint32)_data.GetCount();
+            float *d=_data.GetData();
+
+            for(uint32 i=0;i<n;i++)
+                d[i]=0.0f;
+        }
+
+        float &operator[](uint32 index){return _data[(int)index];}
+        const float &operator[](uint32 index)const{return _data[(int)index];}
 
         AudioChannel &operator=(const AudioChannel &channel)
         {
@@ -82,46 +105,46 @@ namespace hgl::audio
 
         AudioChannel &operator+=(const AudioChannel &channel)
         {
-            const uint32 n=(uint32)_data.size();
+            const uint32 n=(uint32)_data.GetCount();
 
             for(uint32 i=0;i<n;i++)
-                _data[i]+=channel._data[i];
+                _data[(int)i]+=channel._data[(int)i];
 
             return *this;
         }
 
         AudioChannel &operator-=(const AudioChannel &channel)
         {
-            const uint32 n=(uint32)_data.size();
+            const uint32 n=(uint32)_data.GetCount();
 
             for(uint32 i=0;i<n;i++)
-                _data[i]-=channel._data[i];
+                _data[(int)i]-=channel._data[(int)i];
 
             return *this;
         }
 
         AudioChannel &operator*=(const AudioChannel &channel)
         {
-            const uint32 n=(uint32)_data.size();
+            const uint32 n=(uint32)_data.GetCount();
 
             for(uint32 i=0;i<n;i++)
-                _data[i]*=channel._data[i];
+                _data[(int)i]*=channel._data[(int)i];
 
             return *this;
         }
 
         AudioChannel &operator*=(float scalar)
         {
-            const uint32 n=(uint32)_data.size();
+            const uint32 n=(uint32)_data.GetCount();
 
             for(uint32 i=0;i<n;i++)
-                _data[i]*=scalar;
+                _data[(int)i]*=scalar;
 
             return *this;
         }
 
     private:
-        std::vector<float> _data;
+        hgl::ValueArray<float> _data;
     };
 
     /**
@@ -134,20 +157,41 @@ namespace hgl::audio
 
         AmbisonicBuffer(uint32 frame_count,uint32 channel_count)
         {
-            _channels.resize(channel_count);
+            _channels.Resize((int)channel_count);
 
             for(uint32 i=0;i<channel_count;i++)
-                _channels[i].resize(frame_count);
+                _channels[(int)i].resize(frame_count);
         }
 
-        AudioChannel &operator[](uint32 index){return _channels[index];}
-        const AudioChannel &operator[](uint32 index)const{return _channels[index];}
+        AmbisonicBuffer(AmbisonicBuffer &&other)noexcept=default;
+        AmbisonicBuffer &operator=(AmbisonicBuffer &&other)noexcept=default;
 
-        AudioChannel &GetChannel(uint32 index){return _channels[index];}
-        const AudioChannel &GetChannel(uint32 index)const{return _channels[index];}
+        AmbisonicBuffer(const AmbisonicBuffer &other){operator=(other);}
 
-        uint32 GetChannelCount()const{return (uint32)_channels.size();}
-        uint32 GetFrameCount()const{return _channels.empty()?0:_channels[0].size();}
+        /** 逐通道深拷贝（hgl::PtrArray 本身禁止拷贝，故此处显式实现） */
+        AmbisonicBuffer &operator=(const AmbisonicBuffer &other)
+        {
+            if(this==&other)
+                return *this;
+
+            const uint32 n=other.GetChannelCount();
+
+            _channels.Resize((int)n);
+
+            for(uint32 i=0;i<n;i++)
+                _channels[(int)i]=other._channels[(int)i];
+
+            return *this;
+        }
+
+        AudioChannel &operator[](uint32 index){return _channels[(int)index];}
+        const AudioChannel &operator[](uint32 index)const{return _channels[(int)index];}
+
+        AudioChannel &GetChannel(uint32 index){return _channels[(int)index];}
+        const AudioChannel &GetChannel(uint32 index)const{return _channels[(int)index];}
+
+        uint32 GetChannelCount()const{return (uint32)_channels.GetCount();}
+        uint32 GetFrameCount()const{return _channels.IsEmpty()?0:_channels[0].size();}
 
         void Clear()
         {
@@ -164,7 +208,7 @@ namespace hgl::audio
         }
 
     private:
-        std::vector<AudioChannel> _channels;
+        hgl::PtrArray<AudioChannel> _channels;
     };
 
     /**
@@ -249,6 +293,29 @@ namespace hgl::audio
         float GetBeta()const{return _beta;}
         float GetGamma()const{return _gamma;}
     };
+
+    /** 调整浮点数组长度，新增元素填 value（语义等价 std::vector::resize(n,v)） */
+    inline void AmbResizeFill(hgl::ValueArray<float> &array,uint32 count,float value)
+    {
+        const uint32 old=(uint32)array.GetCount();
+
+        array.Resize((int)count);
+
+        float *d=array.GetData();
+
+        for(uint32 i=old;i<count;i++)
+            d[i]=value;
+    }
+
+    /** 浮点数组整体填值（长度取当前元素数） */
+    inline void AmbFill(hgl::ValueArray<float> &array,float value)
+    {
+        const uint32 n=(uint32)array.GetCount();
+        float *d=array.GetData();
+
+        for(uint32 i=0;i<n;i++)
+            d[i]=value;
+    }
 
     /** 标量乘累加：result[i] += a[i]*b （长度 len） */
     inline void AmbScalarMultiplyAccumulate(const float *a,float *result,float b,uint32 len)

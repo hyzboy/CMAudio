@@ -3,8 +3,8 @@
 #include<hgl/audio/Ambisonics/AmbisonicComponent.h>
 #include<hgl/audio/Ambisonics/BFormat.h>
 #include<hgl/audio/Ambisonics/LinkwitzRileyFilter.h>
-#include<vector>
-#include<algorithm>
+#include<hgl/type/ValueArray.h>
+#include<cstring>
 #include<cmath>
 
 namespace hgl::audio
@@ -49,13 +49,13 @@ namespace hgl::audio
 
             tempInputBuffer=AmbisonicBuffer(max_block_size,channelCount);
 
-            inputPtrs.resize(channelCount);
-            lpPtrs.resize(channelCount);
-            hpPtrs.resize(channelCount);
-            channelOrders.resize(channelCount);
+            inputPtrs.Resize((int)channelCount);
+            lpPtrs.Resize((int)channelCount);
+            hpPtrs.Resize((int)channelCount);
+            channelOrders.Resize((int)channelCount);
 
             for(uint32 ch=0;ch<channelCount;ch++)
-                channelOrders[ch]=ChannelToOrder(ch);
+                channelOrders[(int)ch]=ChannelToOrder(ch);
 
             highFreqGains=ComputeMaxReGains(_order,_is3D);
 
@@ -73,11 +73,11 @@ namespace hgl::audio
 
         void Refresh()override{}
 
-        std::vector<float> GetMaxReGains()const{return highFreqGains;}
+        const hgl::ValueArray<float> &GetMaxReGains()const{return highFreqGains;}
 
-        void SetHighFrequencyGains(const std::vector<float> &gains)
+        void SetHighFrequencyGains(const hgl::ValueArray<float> &gains)
         {
-            if(gains.size()==order+1)
+            if((uint32)gains.GetCount()==order+1)
                 highFreqGains=gains;
         }
 
@@ -96,26 +96,26 @@ namespace hgl::audio
 
             for(uint32 ch=0;ch<channelCount;ch++)
             {
-                lpPtrs[ch]=lowPassBuffer.GetBufferChannel(ch).begin();
-                hpPtrs[ch]=buffer->GetBufferChannel(ch).begin();
+                lpPtrs[(int)ch]=lowPassBuffer.GetBufferChannel(ch).begin();
+                hpPtrs[(int)ch]=buffer->GetBufferChannel(ch).begin();
             }
 
             for(uint32 ch=0;ch<channelCount;ch++)
             {
                 const float *src=buffer->GetBufferChannel(ch).begin();
 
-                std::copy(src,src+sample_count,tempInputBuffer[ch].begin());
-                inputPtrs[ch]=tempInputBuffer[ch].begin();
+                memcpy(tempInputBuffer[ch].begin(),src,sample_count*sizeof(float));
+                inputPtrs[(int)ch]=tempInputBuffer[ch].begin();
             }
 
-            crossoverFilter.Process(inputPtrs.data(),lpPtrs.data(),hpPtrs.data(),sample_count);
+            crossoverFilter.Process(inputPtrs.GetData(),lpPtrs.GetData(),hpPtrs.GetData(),sample_count);
 
             for(uint32 ch=0;ch<channelCount;ch++)
             {
-                const float gain=highFreqGains[channelOrders[ch]];
+                const float gain=highFreqGains[(int)channelOrders[(int)ch]];
 
-                float *hp_data=hpPtrs[ch];
-                const float *lp_data=lpPtrs[ch];
+                float *hp_data=hpPtrs[(int)ch];
+                const float *lp_data=lpPtrs[(int)ch];
 
                 for(uint32 i=0;i<sample_count;i++)
                     hp_data[i]=gain*hp_data[i]+lp_data[i];
@@ -161,9 +161,11 @@ namespace hgl::audio
             return numerator/denominator;
         }
 
-        static std::vector<float> ComputeMaxReGains(uint32 _order,bool _is3D)
+        static hgl::ValueArray<float> ComputeMaxReGains(uint32 _order,bool _is3D)
         {
-            std::vector<float> gains(_order+1);
+            hgl::ValueArray<float> gains;
+
+            gains.Resize((int)_order+1);
 
             const float N=static_cast<float>(_order);
 
@@ -175,7 +177,7 @@ namespace hgl::audio
                 const float cos_theta=std::cos(theta_radians);
 
                 for(uint32 n=0;n<=_order;n++)
-                    gains[n]=Legendre(n,cos_theta);
+                    gains[(int)n]=Legendre(n,cos_theta);
 
                 // 能量补偿：(N+1)/sqrt(sum(P_n^2*(2n+1)))
                 float sum_squared=0.0f;
@@ -184,14 +186,14 @@ namespace hgl::audio
                 {
                     const float n_float=static_cast<float>(n);
 
-                    sum_squared+=gains[n]*gains[n]*(2.0f*n_float+1.0f);
+                    sum_squared+=gains[(int)n]*gains[(int)n]*(2.0f*n_float+1.0f);
                 }
 
                 constexpr float threshold=1e-10f;
                 const float energy_comp=(sum_squared>threshold)?(N+1.0f)/std::sqrt(sum_squared):1.0f;
 
                 for(uint32 n=0;n<=_order;n++)
-                    gains[n]*=energy_comp;
+                    gains[(int)n]*=energy_comp;
             }
             else
             {
@@ -202,7 +204,7 @@ namespace hgl::audio
                 {
                     const float n_float=static_cast<float>(n);
 
-                    gains[n]=std::cos(n_float*3.14159265358979323846f/(2.0f*N+2.0f))*energy_comp;
+                    gains[(int)n]=std::cos(n_float*3.14159265358979323846f/(2.0f*N+2.0f))*energy_comp;
                 }
             }
 
@@ -218,10 +220,10 @@ namespace hgl::audio
         BFormat lowPassBuffer;
 
         AmbisonicBuffer tempInputBuffer;
-        std::vector<float*> inputPtrs;
-        std::vector<float*> lpPtrs;
-        std::vector<float*> hpPtrs;
-        std::vector<uint32> channelOrders;
-        std::vector<float> highFreqGains;
+        hgl::ValueArray<float*> inputPtrs;
+        hgl::ValueArray<float*> lpPtrs;
+        hgl::ValueArray<float*> hpPtrs;
+        hgl::ValueArray<uint32> channelOrders;
+        hgl::ValueArray<float> highFreqGains;
     };
 }//namespace hgl::audio

@@ -3,8 +3,6 @@
 
 #include "preprocessor.hpp"
 
-#include <array>
-
 namespace lebedev {
 
 enum class QuadratureOrder : unsigned int;

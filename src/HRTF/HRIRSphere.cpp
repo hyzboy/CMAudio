@@ -1,8 +1,9 @@
 ﻿#include<hgl/audio/HRTF/HRIRSphere.h>
 #include<hgl/io/FileInputStream.h>
+#include<hgl/log/Log.h>
 #include<hgl/utf.h>
 #include<algorithm>
-#include<cstdio>
+#include<cstring>
 
 namespace hgl::audio
 {
@@ -15,7 +16,7 @@ namespace hgl::audio
 
         if(!file_stream)
         {
-            std::fprintf(stderr,"[HRIRSphere] 无法打开文件: %s\n",utf8_path);
+            GLogError(u8"[HRIRSphere] 无法打开文件: %s",utf8_path);
             return false;
         }
 
@@ -24,7 +25,7 @@ namespace hgl::audio
 
         if(std::strncmp(header.magic,"AMIR",4)!=0)
         {
-            std::fprintf(stderr,"[HRIRSphere] 非法 .amir 文件（magic 不符）: %s\n",utf8_path);
+            GLogError(u8"[HRIRSphere] 非法 .amir 文件（magic 不符）: %s",utf8_path);
             return false;
         }
 
@@ -35,34 +36,35 @@ namespace hgl::audio
         if(!read_le16(header.version)||!read_le32(header.sample_rate)
            ||!read_le32(header.ir_length)||!read_le32(header.vertex_count)||!read_le32(header.index_count))
         {
-            std::fprintf(stderr,"[HRIRSphere] 头部读取失败\n");
+            GLogError(u8"[HRIRSphere] 头部读取失败");
             return false;
         }
 
         if(header.vertex_count==0||header.index_count==0||header.ir_length==0)
         {
-            std::fprintf(stderr,"[HRIRSphere] 数据为空（顶点/索引/IR 长度）\n");
+            GLogError(u8"[HRIRSphere] 数据为空（顶点/索引/IR 长度）");
             return false;
         }
 
         // 索引（三角形）
-        std::vector<uint32> indices(header.index_count);
-        file_stream->Read(indices.data(),header.index_count*sizeof(uint32));
+        hgl::ValueArray<uint32> indices;
+        indices.Resize((int)header.index_count);
+        file_stream->Read(indices.GetData(),header.index_count*sizeof(uint32));
 
         // 顶点
-        vertices.resize(header.vertex_count);
+        vertices.Resize((int)header.vertex_count);
 
         for(uint32 i=0;i<header.vertex_count;i++)
         {
-            Vertex &v=vertices[i];
+            Vertex &v=vertices[(int)i];
 
             file_stream->Read(&v.position,sizeof(Vec3));
 
-            v.left_ir.resize(header.ir_length);
-            file_stream->Read(v.left_ir.data(),header.ir_length*sizeof(float));
+            v.left_ir.Resize((int)header.ir_length);
+            file_stream->Read(v.left_ir.GetData(),header.ir_length*sizeof(float));
 
-            v.right_ir.resize(header.ir_length);
-            file_stream->Read(v.right_ir.data(),header.ir_length*sizeof(float));
+            v.right_ir.Resize((int)header.ir_length);
+            file_stream->Read(v.right_ir.GetData(),header.ir_length*sizeof(float));
 
             file_stream->Read(&v.left_delay,sizeof(float));
             file_stream->Read(&v.right_delay,sizeof(float));
@@ -70,13 +72,15 @@ namespace hgl::audio
 
         // 面
         const uint32 face_count=header.index_count/3;
-        faces.resize(face_count);
+        faces.Resize((int)face_count);
 
         for(uint32 i=0;i<face_count;i++)
         {
-            faces[i].a=indices[i*3+0];
-            faces[i].b=indices[i*3+1];
-            faces[i].c=indices[i*3+2];
+            Face &f=faces[(int)i];
+
+            f.a=indices[(int)(i*3+0)];
+            f.b=indices[(int)(i*3+1)];
+            f.c=indices[(int)(i*3+2)];
         }
 
         loaded=true;
@@ -128,9 +132,9 @@ namespace hgl::audio
         // 线性遍历所有面（顶点数 ≤ 数百，采样发生在配置期非实时）
         for(const Face &face:faces)
         {
-            const Vertex &va=vertices[face.a];
-            const Vertex &vb=vertices[face.b];
-            const Vertex &vc=vertices[face.c];
+            const Vertex &va=vertices[(int)face.a];
+            const Vertex &vb=vertices[(int)face.b];
+            const Vertex &vc=vertices[(int)face.c];
 
             Barycentric bary;
 
@@ -143,9 +147,9 @@ namespace hgl::audio
 
     const HRIRSphereImpl::Vertex *HRIRSphereImpl::GetClosestVertex(const Vec3 &position,const Face *face)const
     {
-        const Vertex &va=vertices[face->a];
-        const Vertex &vb=vertices[face->b];
-        const Vertex &vc=vertices[face->c];
+        const Vertex &va=vertices[(int)face->a];
+        const Vertex &vb=vertices[(int)face->b];
+        const Vertex &vc=vertices[(int)face->c];
 
         constexpr float k2=kEpsilon*kEpsilon;
 
@@ -172,14 +176,14 @@ namespace hgl::audio
         // 接近顶点时直接返回该顶点 HRIR
         if(const Vertex *vertex=GetClosestVertex(direction,face))
         {
-            std::memcpy(left_hrir,vertex->left_ir.data(),header.ir_length*sizeof(float));
-            std::memcpy(right_hrir,vertex->right_ir.data(),header.ir_length*sizeof(float));
+            std::memcpy(left_hrir,vertex->left_ir.GetData(),header.ir_length*sizeof(float));
+            std::memcpy(right_hrir,vertex->right_ir.GetData(),header.ir_length*sizeof(float));
             return;
         }
 
-        const Vertex &va=vertices[face->a];
-        const Vertex &vb=vertices[face->b];
-        const Vertex &vc=vertices[face->c];
+        const Vertex &va=vertices[(int)face->a];
+        const Vertex &vb=vertices[(int)face->b];
+        const Vertex &vc=vertices[(int)face->c];
 
         Barycentric bary;
 
@@ -188,8 +192,8 @@ namespace hgl::audio
 
         for(uint32 i=0;i<header.ir_length;i++)
         {
-            left_hrir[i]=va.left_ir[i]*bary.u+vb.left_ir[i]*bary.v+vc.left_ir[i]*bary.w;
-            right_hrir[i]=va.right_ir[i]*bary.u+vb.right_ir[i]*bary.v+vc.right_ir[i]*bary.w;
+            left_hrir[i]=va.left_ir[(int)i]*bary.u+vb.left_ir[(int)i]*bary.v+vc.left_ir[(int)i]*bary.w;
+            right_hrir[i]=va.right_ir[(int)i]*bary.u+vb.right_ir[(int)i]*bary.v+vc.right_ir[(int)i]*bary.w;
         }
     }
 
@@ -203,14 +207,14 @@ namespace hgl::audio
 
         if(const Vertex *vertex=GetClosestVertex(direction,face))
         {
-            std::memcpy(left_hrir,vertex->left_ir.data(),header.ir_length*sizeof(float));
-            std::memcpy(right_hrir,vertex->right_ir.data(),header.ir_length*sizeof(float));
+            std::memcpy(left_hrir,vertex->left_ir.GetData(),header.ir_length*sizeof(float));
+            std::memcpy(right_hrir,vertex->right_ir.GetData(),header.ir_length*sizeof(float));
             return;
         }
 
-        const Vertex &va=vertices[face->a];
-        const Vertex &vb=vertices[face->b];
-        const Vertex &vc=vertices[face->c];
+        const Vertex &va=vertices[(int)face->a];
+        const Vertex &vb=vertices[(int)face->b];
+        const Vertex &vc=vertices[(int)face->c];
 
         Barycentric bary;
 
@@ -221,19 +225,19 @@ namespace hgl::audio
 
         if(min_val==bary.v)
         {
-            std::memcpy(left_hrir,va.left_ir.data(),header.ir_length*sizeof(float));
-            std::memcpy(right_hrir,va.right_ir.data(),header.ir_length*sizeof(float));
+            std::memcpy(left_hrir,va.left_ir.GetData(),header.ir_length*sizeof(float));
+            std::memcpy(right_hrir,va.right_ir.GetData(),header.ir_length*sizeof(float));
             return;
         }
 
         if(min_val==bary.u)
         {
-            std::memcpy(left_hrir,vb.left_ir.data(),header.ir_length*sizeof(float));
-            std::memcpy(right_hrir,vb.right_ir.data(),header.ir_length*sizeof(float));
+            std::memcpy(left_hrir,vb.left_ir.GetData(),header.ir_length*sizeof(float));
+            std::memcpy(right_hrir,vb.right_ir.GetData(),header.ir_length*sizeof(float));
             return;
         }
 
-        std::memcpy(left_hrir,vc.left_ir.data(),header.ir_length*sizeof(float));
-        std::memcpy(right_hrir,vc.right_ir.data(),header.ir_length*sizeof(float));
+        std::memcpy(left_hrir,vc.left_ir.GetData(),header.ir_length*sizeof(float));
+        std::memcpy(right_hrir,vc.right_ir.GetData(),header.ir_length*sizeof(float));
     }
 }//namespace hgl::audio

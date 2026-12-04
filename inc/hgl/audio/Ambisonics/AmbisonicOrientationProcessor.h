@@ -3,7 +3,6 @@
 #include<hgl/audio/Ambisonics/AmbisonicComponent.h>
 #include<hgl/audio/Ambisonics/BFormat.h>
 #include<cmath>
-#include<vector>
 
 namespace hgl::audio
 {
@@ -24,7 +23,8 @@ namespace hgl::audio
             if(!AmbisonicComponent::Configure(_order,_is3D))
                 return false;
 
-            tempSamples.resize((int)BFormatChannel::COUNT,0.0f);
+            for(uint32 i=0;i<(uint32)BFormatChannel::COUNT;i++)
+                tempSamples[i]=0.0f;
 
             return true;
         }
@@ -224,7 +224,7 @@ namespace hgl::audio
         }
 
         Orientation orientation;
-        std::vector<float> tempSamples;
+        float tempSamples[(int)BFormatChannel::COUNT]={};
 
         float cosAlpha=0,sinAlpha=0,cosBeta=0,sinBeta=0,cosGamma=0,sinGamma=0;
         float cos2Alpha=0,sin2Alpha=0,cos2Beta=0,sin2Beta=0,cos2Gamma=0,sin2Gamma=0;

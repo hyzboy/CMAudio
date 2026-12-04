@@ -1,9 +1,9 @@
 ﻿#pragma once
 
 #include<hgl/audio/Ambisonics/AmbisonicComponent.h>
+#include<hgl/type/ValueArray.h>
 #include<cmath>
 #include<cstring>
-#include<vector>
 
 namespace hgl::audio
 {
@@ -27,15 +27,15 @@ namespace hgl::audio
             if(!AmbisonicComponent::Configure(_order,_is3D))
                 return false;
 
-            coefficients.resize(channelCount,0.0f);
-            orderWeights.resize(order+1,1.0f);
+            AmbResizeFill(coefficients,channelCount,0.0f);
+            AmbResizeFill(orderWeights,order+1,1.0f);
 
             return true;
         }
 
         void Reset()override
         {
-            std::fill(coefficients.begin(),coefficients.end(),0.0f);
+            AmbFill(coefficients,0.0f);
         }
 
         void Refresh()override
@@ -109,7 +109,7 @@ namespace hgl::audio
                 }
             }
 
-            AmbScalarMultiply(coefficients.data(),coefficients.data(),gain,channelCount);
+            AmbScalarMultiply(coefficients.GetData(),coefficients.GetData(),gain,channelCount);
         }
 
         void SetPosition(const SphericalPosition &_position)
@@ -131,13 +131,13 @@ namespace hgl::audio
             Refresh();
         }
 
-        float GetCoefficient(uint32 channel)const{return coefficients[channel];}
-        const std::vector<float> &GetCoefficients()const{return coefficients;}
+        float GetCoefficient(uint32 channel)const{return coefficients[(int)channel];}
+        const hgl::ValueArray<float> &GetCoefficients()const{return coefficients;}
 
         void SetCoefficient(uint32 channel,float coefficient)
         {
-            if(channel<coefficients.size())
-                coefficients[channel]=coefficient;
+            if(channel<(uint32)coefficients.GetCount())
+                coefficients[(int)channel]=coefficient;
         }
 
         void SetWeight(float _gain)
@@ -148,15 +148,15 @@ namespace hgl::audio
 
         void SetOrderWeight(uint32 _order,float weight)
         {
-            if(_order<orderWeights.size())
-                orderWeights[_order]=weight;
+            if(_order<(uint32)orderWeights.GetCount())
+                orderWeights[(int)_order]=weight;
 
             Refresh();
         }
 
         float GetOrderWeight(uint32 _order)const
         {
-            return (_order<orderWeights.size())?orderWeights[_order]:0.0f;
+            return (_order<(uint32)orderWeights.GetCount())?orderWeights[(int)_order]:0.0f;
         }
 
         const SphericalPosition &GetPosition()const{return position;}
@@ -164,7 +164,7 @@ namespace hgl::audio
     protected:
         SphericalPosition position;
         float gain=1.0f;
-        std::vector<float> coefficients;
-        std::vector<float> orderWeights;
+        hgl::ValueArray<float> coefficients;
+        hgl::ValueArray<float> orderWeights;
     };
 }//namespace hgl::audio

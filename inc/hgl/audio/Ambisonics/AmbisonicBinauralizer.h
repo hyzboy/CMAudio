@@ -7,8 +7,6 @@
 #include<hgl/audio/Ambisonics/BFormat.h>
 #include<hgl/audio/Convolver.h>
 #include<hgl/audio/HRTF/HRIRSphere.h>
-#include<array>
-#include<vector>
 
 namespace hgl::audio
 {
@@ -179,7 +177,7 @@ namespace hgl::audio
 
         AmbisonicBuffer accumulatedHRIR[2];     // [左/右] × 通道
         // Convolver 不可拷贝/移动，用固定数组（3 阶 3D 最大 16 通道）
-        std::array<Convolver,16> convL;
-        std::array<Convolver,16> convR;
+        Convolver convL[16];
+        Convolver convR[16];
     };
 }//namespace hgl::audio

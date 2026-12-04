@@ -1,8 +1,8 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
+#include<hgl/type/ValueArray.h>
 #include<cmath>
-#include<vector>
 
 namespace hgl::audio
 {
@@ -54,10 +54,10 @@ namespace hgl::audio
                 ComputeHighPassCoefficients(crossover_frequency,(float)sample_rate,hpCoeffs[i]);
             }
 
-            lpState[0].resize(channelCount);
-            lpState[1].resize(channelCount);
-            hpState[0].resize(channelCount);
-            hpState[1].resize(channelCount);
+            lpState[0].Resize((int)channelCount);
+            lpState[1].Resize((int)channelCount);
+            hpState[0].Resize((int)channelCount);
+            hpState[1].Resize((int)channelCount);
 
             Reset();
             configured=true;
@@ -71,8 +71,8 @@ namespace hgl::audio
             {
                 for(uint32 ch=0;ch<channelCount;ch++)
                 {
-                    lpState[stage][ch]={ 0.0f,0.0f,0.0f,0.0f };
-                    hpState[stage][ch]={ 0.0f,0.0f,0.0f,0.0f };
+                    lpState[stage][(int)ch]={ 0.0f,0.0f,0.0f,0.0f };
+                    hpState[stage][(int)ch]={ 0.0f,0.0f,0.0f,0.0f };
                 }
             }
         }
@@ -98,7 +98,7 @@ namespace hgl::audio
 
                     for(int stage=0;stage<2;stage++)
                     {
-                        BiquadState &state=lpState[stage][ch];
+                        BiquadState &state=lpState[stage][(int)ch];
                         const BiquadCoefficients &c=lpCoeffs[stage];
 
                         float y=c.b0*temp+c.b1*state.x1+c.b2*state.x2-c.a1*state.y1-c.a2*state.y2;
@@ -122,7 +122,7 @@ namespace hgl::audio
 
                     for(int stage=0;stage<2;stage++)
                     {
-                        BiquadState &state=hpState[stage][ch];
+                        BiquadState &state=hpState[stage][(int)ch];
                         const BiquadCoefficients &c=hpCoeffs[stage];
 
                         float y=c.b0*temp+c.b1*state.x1+c.b2*state.x2-c.a1*state.y1-c.a2*state.y2;
@@ -182,7 +182,7 @@ namespace hgl::audio
 
         BiquadCoefficients lpCoeffs[2];
         BiquadCoefficients hpCoeffs[2];
-        std::vector<BiquadState> lpState[2];
-        std::vector<BiquadState> hpState[2];
+        hgl::ValueArray<BiquadState> lpState[2];
+        hgl::ValueArray<BiquadState> hpState[2];
     };
 }//namespace hgl::audio

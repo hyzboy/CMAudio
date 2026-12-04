@@ -3,7 +3,7 @@
 #include<hgl/CoreType.h>
 #include<hgl/audio/AudioFFT.h>
 #include<hgl/audio/SplitComplex.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -23,15 +23,15 @@ namespace hgl::audio
         uint32 _segCount=0;         ///< IR 分段数
         uint32 _fftComplexSize=0;   ///< FFT 复数输出长度
 
-        std::vector<SplitComplex*> _segments;       ///< 输入段频谱
-        std::vector<SplitComplex*> _segmentsIR;     ///< IR 段频谱
-        std::vector<float> _fftBuffer;
+        hgl::ValueArray<SplitComplex*> _segments;     ///< 输入段频谱
+        hgl::ValueArray<SplitComplex*> _segmentsIR;   ///< IR 段频谱
+        hgl::ValueArray<float> _fftBuffer;
         AudioFFT _fft;
         SplitComplex _preMultiplied;
         SplitComplex _conv;
-        std::vector<float> _overlap;
+        hgl::ValueArray<float> _overlap;
         uint32 _current=0;          ///< 当前输入段索引
-        std::vector<float> _inputBuffer;
+        hgl::ValueArray<float> _inputBuffer;
         uint32 _inputBufferFill=0;
 
     public:
@@ -64,7 +64,7 @@ namespace hgl::audio
 
         static uint32 NextPowerOf2(uint32 v);
 
-        void CopyAndPad(std::vector<float> &dest,const float *src,uint32 src_size);
+        void CopyAndPad(hgl::ValueArray<float> &dest,const float *src,uint32 src_size);
 
         void ComplexMultiplyAccumulate(float *re,float *im,
                                        const float *re_a,const float *im_a,

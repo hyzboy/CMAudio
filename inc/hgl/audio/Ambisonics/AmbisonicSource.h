@@ -21,7 +21,7 @@ namespace hgl::audio
             if(!AmbisonicEntity::Configure(_order,_is3D))
                 return false;
 
-            oldCoefficients.resize(channelCount,0.0f);
+            AmbResizeFill(oldCoefficients,channelCount,0.0f);
             interpolationDuration=0.0;
 
             return true;
@@ -55,7 +55,7 @@ namespace hgl::audio
             {
                 AudioChannel &dst=output->GetBufferChannel(c);
 
-                const float coeff=coefficients[c]*_gain;
+                const float coeff=coefficients[(int)c]*_gain;
 
                 for(uint32 i=0;i<samples;i++)
                     dst[offset+i]+=src[i]*coeff;
@@ -74,7 +74,7 @@ namespace hgl::audio
             {
                 AudioChannel &dst=output->GetBufferChannel(c);
 
-                const float coeff=coefficients[c];
+                const float coeff=coefficients[(int)c];
 
                 for(uint32 i=0;i<samples;i++)
                     dst[i]=src[i]*coeff;
@@ -82,7 +82,7 @@ namespace hgl::audio
         }
 
     private:
-        std::vector<float> oldCoefficients;
+        hgl::ValueArray<float> oldCoefficients;
         double interpolationDuration=0.0;
     };
 }//namespace hgl::audio

@@ -1,8 +1,9 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
+#include<hgl/type/ValueArray.h>
 #include<complex>
-#include<vector>
+#include<cstring>
 
 namespace hgl::audio
 {
@@ -27,22 +28,25 @@ namespace hgl::audio
 
         void Release()
         {
-            _re.clear();
-            _re.shrink_to_fit();
-            _im.clear();
-            _im.shrink_to_fit();
+            _re.ClearAndDeallocate();
+            _im.ClearAndDeallocate();
             _size=0;
         }
 
         void Resize(uint32 new_size,bool clear=false)
         {
-            _re.resize(new_size);
-            _im.resize(new_size);
+            const uint32 old=(uint32)_re.GetCount();
 
-            if(clear)
+            _re.Resize((int)new_size);
+            _im.Resize((int)new_size);
+
+            // 语义等价 std::vector::resize：新增长的元素值初始化为 0
+            const uint32 start=clear?0:old;
+
+            for(uint32 i=start;i<new_size;i++)
             {
-                std::fill(_re.begin(),_re.end(),0.0f);
-                std::fill(_im.begin(),_im.end(),0.0f);
+                _re[(int)i]=0.0f;
+                _im[(int)i]=0.0f;
             }
 
             _size=new_size;
@@ -50,32 +54,40 @@ namespace hgl::audio
 
         void Clear()
         {
-            std::fill(_re.begin(),_re.end(),0.0f);
-            std::fill(_im.begin(),_im.end(),0.0f);
+            const int count=_re.GetCount();
+
+            for(int i=0;i<count;i++)
+            {
+                _re[i]=0.0f;
+                _im[i]=0.0f;
+            }
         }
 
         void CopyFrom(const SplitComplex &other)
         {
-            std::copy(other._re.begin(),other._re.end(),_re.begin());
-            std::copy(other._im.begin(),other._im.end(),_im.begin());
+            if(_size>0)
+            {
+                memcpy(_re.GetData(),other._re.GetData(),_size*sizeof(float));
+                memcpy(_im.GetData(),other._im.GetData(),_size*sizeof(float));
+            }
         }
 
         uint32 GetSize()const{return _size;}
 
-        float *re(){return _re.data();}
-        const float *re()const{return _re.data();}
+        float *re(){return _re.GetData();}
+        const float *re()const{return _re.GetData();}
 
-        float *im(){return _im.data();}
-        const float *im()const{return _im.data();}
+        float *im(){return _im.GetData();}
+        const float *im()const{return _im.GetData();}
 
         std::complex<float> operator[](uint32 index)const
         {
-            return std::complex<float>(_re[index],_im[index]);
+            return std::complex<float>(_re[(int)index],_im[(int)index]);
         }
 
     private:
         uint32 _size=0;
-        std::vector<float> _re;
-        std::vector<float> _im;
+        hgl::ValueArray<float> _re;
+        hgl::ValueArray<float> _im;
     };//class SplitComplex
 }//namespace hgl::audio

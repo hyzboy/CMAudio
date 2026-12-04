@@ -1,14 +1,13 @@
 #ifndef GENERATOR_POINT_HPP
 #define GENERATOR_POINT_HPP
 
-#include <vector>
 #include <cassert>
-#include <stdexcept>
+#include <hgl/type/ValueArray.h>
 
 namespace lebedev {
 
 /** \brief vector of doubles */
-using vec = std::vector<double>;
+using vec = hgl::ValueArray<double>;
 
 /**
  * \brief Enumerates rules used to get the image of a point under the action
@@ -73,6 +72,9 @@ private:
     /* \brief rule which describes action of the octahedral group on this point */
     OhPointGen generating_rule = OhPointGen::points_6;
 };
+
+/** \brief list of generator points of one quadrature rule */
+using GeneratorPointList = hgl::ValueArray<GeneratorPoint>;
 
 } // namespace lebedev
 
