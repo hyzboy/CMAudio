@@ -58,10 +58,28 @@ CMAudio 的模块按功能域分为以下层次：
 | [DSP 时域效果](dsp-time-effects.md) | DelayLine / Echo / Chorus / Flanger |
 | [频谱分析](dsp-analysis.md) | FFT / RMS / 频谱 / onset |
 | [重采样与混音](resample-mix.md) | AudioResampler / AudioMixer / AudioMixerScene |
+| [Ambisonics 与 HRTF 双耳渲染](ambisonics-hrtf.md) | BFormat / AmbisonicDecoder / HRIRSphere / AmbisonicBinauralizer |
+| [卷积与 FFT](convolver-fft.md) | Convolver / SplitComplex / pffft / Lebedev 求积 |
+| [房间声学](room-acoustics.md) | 镜像源 / 声线追踪 / 遮挡衰减 / 头部阴影 |
+| [内存池与插值](memory-pool-interpolation.md) | MemoryPool / SeriesPool / InterpolationType |
 | [MIDI 播放](midi.md) | MIDIPlayer / MIDIOrchestraPlayer |
 | [插件系统](plugins.md) | 解码插件 / MIDI 合成器插件 |
 | [语音通话链](voice-call.md) | VoiceCall：录音→预处理(NS/AGC/VAD)→Opus 编解码→抖动缓冲→播放 |
 | [会话策略](session-policy.md) | AudioSessionPolicy（移动平台） |
+
+## 示例程序（examples/）
+
+`examples/` 下 45 个独立可执行示例既是文档，也是回归入口。约定：
+
+- **日志自建**：`DemoConsole.h` 的 `DemoLoggerInit()` 在首次输出时调用
+  `hgl::logger::InitLogger(OS_TEXT("CMAudio"))`，注册控制台与文件输出器。
+  不经此初始化时 `GLogXxx` 与 `DemoOut` 的输出会被静默丢弃——独立程序必须自建 logger。
+- **外部素材**：`AudioMixer` / `AudioMixerScene` 系列需要 `examples/wav_samples/*.wav`
+  （仓库内只有 `README.md`，素材由使用者提供；规格见该 README）。缺失时这些示例返回 1。
+- **采样率一致**：`AudioMixerScene::GenerateScene` 要求输出采样率与素材采样率相同，否则报
+  `Output sample rate must match source sample rate`。
+- 依赖运行环境的示例：`hrir_test` 的工作目录须为 `examples/`（读取 `data/sadie_h12.amir`）；
+  `capture_player_test`、`voice_call_device_test` 需要真实录音设备；`audio_server` 为常驻进程。
 
 ## 命名与类型约定
 

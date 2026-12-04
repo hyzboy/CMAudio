@@ -44,11 +44,12 @@ CMAudio 是 [ULRE 游戏引擎](https://github.com/) 的音频子系统模块（
 
 ```
 CMAudio/
-├── inc/hgl/audio/        # 公共头文件（57 个）
-├── inc/hgl/al/           # OpenAL 绑定头
-├── src/                  # 实现（54 个 .cpp，含内置 libsamplerate）
+├── inc/hgl/audio/        # 公共头文件（62 个）
+├── inc/hgl/al/           # OpenAL 绑定头（6 个）
+├── src/                  # 实现（60 个 .cpp：顶层 56 + Ambisonics/HRTF/pffft，含内置 libsamplerate）
 ├── Plug-Ins/             # 插件（解码器 + Opus 编码 + MIDI 合成器）
-├── examples/             # 示例与测试（40 个）
+├── AudioBankTool/        # Qt 音频库打包工具（独立工程，不属于 CMAudio CMake 目标）
+├── examples/             # 示例与测试（45 个）
 ├── doc/                  # 技术手册（Hugo 站点格式）
 └── CMakeLists.txt
 ```
@@ -107,7 +108,7 @@ while(running) {
 | 手册 | 内容 |
 |---|---|
 | [EVENT/CUE 机制](doc/event-cue-system.md) | 事件驱动架构设计（指令协议 / CUE 配置 / 传输层 / 引擎线程化 / 三形态部署） |
-| [核心引擎](doc/core-engine.md) | AudioEngine / AudioManager / AudioPlayer / AudioSource / AudioListener |
+| [核心引擎](doc/core-engine.md) | AudioEngine / AudioManager / AudioPlayer / AudioSource / AudioListener，含 `hgl::Thread` 重启前必须 `Join()` 的生命周期约定 |
 | [音频总线](doc/audio-bus.md) | AudioBus 树、增益、Ducking、侧链压缩 |
 | [资源管理](doc/asset-management.md) | AudioAssetManager / AudioBuffer / 异步加载 / AudioBank 打包 |
 | [声音事件与动态音乐](doc/sound-events.md) | SoundEventManager / DynamicMusic |
@@ -118,6 +119,11 @@ while(running) {
 | [DSP 时域效果](doc/dsp-time-effects.md) | DelayLine / Echo / Chorus / Flanger |
 | [频谱分析](doc/dsp-analysis.md) | FFT / RMS / 频谱 / onset |
 | [重采样与混音](doc/resample-mix.md) | AudioResampler / AudioMixer / AudioMixerScene |
+| [Ambisonics 与 HRTF 双耳渲染](doc/ambisonics-hrtf.md) | BFormat / AmbisonicDecoder / HRIRSphere / AmbisonicBinauralizer |
+| [卷积与 FFT](doc/convolver-fft.md) | Convolver / SplitComplex / pffft / Lebedev 求积 |
+| [房间声学](doc/room-acoustics.md) | 镜像源 / 声线追踪 / 遮挡衰减 / 头部阴影 |
+| [内存池与插值](doc/memory-pool-interpolation.md) | MemoryPool / SeriesPool / InterpolationType |
+| [STL → HGL 边界规范](doc/stl-hgl-boundary.md) | 容器/字符串/IO/日志/线程的 HGL 替换清单与已核对陷阱 |
 | [MIDI 播放](doc/midi.md) | MIDIPlayer / MIDIOrchestraPlayer |
 | [插件系统](doc/plugins.md) | 解码插件 / MIDI 合成器插件 |
 | [语音通话链](doc/voice-call.md) | VoiceCall：录音→预处理(NS/AGC/VAD)→Opus 编解码→抖动缓冲→播放 |
@@ -128,12 +134,16 @@ while(running) {
 `examples/` 下每个测试都是可独立运行的程序（多数纯内存合成，无需外部音频文件）：
 
 - 引擎/总线/资源：`engine_update_test`、`bus_tree_test`、`bus_ducking_test`、`sidechain_duck_test`、`asset_manager_test`、`async_load_test`
-- 事件/音乐：`sound_event_test`、`dynamic_music_test`、`audio_event_test`（事件协议）、`cue_config_test`（Cue 配置）、`event_transport_test`（无锁传输）、`engine_thread_test`（引擎线程）、`event_play_test`（事件→真实播放）、`audio_client_test`（DLL C API）、`ipc_client_test` + `audio_server`（独占进程）
+- 事件/音乐：`sound_event_test`、`dynamic_music_test`、`audio_event_test`（事件协议）、`cue_config_test`（Cue 配置）、`audio_event_transport_test`（无锁传输）、`engine_thread_test`（引擎线程）、`event_play_test`（事件→真实播放）、`audio_client_test`（DLL C API）、`ipc_client_test` + `audio_server`（独占进程）
 - 录音：`audio_capture_test`、`capture_player_test`
 - 变声：`voice_fx_test`（实时 5 预设）、`offline_voice_fx_test`（离线 formant 保持）
 - 通话：`audio_codec_test`（Opus 编解码）、`voice_preprocess_test`（NS/AGC/VAD）、`voice_call_test`（环回+丢包）、`voice_call_device_test`（设备+会话策略）
 - DSP：`biquad_test`、`param_eq_test`、`eq_mixer_test`、`audio_eq_test`、`compressor_test`、`loudness_test`、`loudness_limiter_test`、`time_effect_test`、`audio_analysis_test`、`pitch_shift_test`
 - 混音：`mixer_basic_test`、`scene_city_test`、`scene_swarm_test`、`wav_resample`
+- 空间音频：`ambisonics_test`（BFormat / 解码 / 旋转 / shelf）、`convolver_test`（卷积与 FFT）、`hrir_test`（HRIRSphere 与双耳化，用 `data/sadie_h12.amir`）、`room_test`（镜像源 / 声线 / 遮挡）
 - 会话：`session_policy_test`
+- 其它：`audio_bank_test`（bank 打包与加载）、`player_mini_test`（无依赖最小播放）
 
-详见 [examples/README.md](examples/README.md)。
+共 45 个示例工程。运行约定见 [doc/_index.md](doc/_index.md#示例程序-examples)：
+示例通过 `DemoConsole.h` 自建 HGL logger（独立程序不调用 `InitLogger` 时无任何输出）；
+`mixer_basic_test` / `scene_*_test` 需要自备 `examples/wav_samples/*.wav`（规格见该目录 README）。
