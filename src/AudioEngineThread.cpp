@@ -163,7 +163,7 @@ namespace hgl::audio
                 // 5. 登记实例
                 const uint32 inst=next_instance++;
 
-                instances.push_back({inst,OSString(),player,cfg->loop});
+                instances.Add(ActiveInstance{inst,OSString(),player,cfg->loop});
 
                 if(transport)
                 {
@@ -176,21 +176,21 @@ namespace hgl::audio
             case AudioEventType::Stop:
             {
                 // 按 instance_id 找实例
-                for(auto it=instances.begin();it!=instances.end();++it)
+                for(int idx=0;idx<instances.GetCount();++idx)
                 {
-                    if(it->instance_id==ev.instance_id)
+                    if(instances[idx].instance_id==ev.instance_id)
                     {
-                        it->player->Stop();
-                        it->player->StopAndJoin();
-                        delete it->player;
+                        instances[idx].player->Stop();
+                        instances[idx].player->StopAndJoin();
+                        delete instances[idx].player;
 
                         if(transport)
                         {
-                            AudioEventResult r(AudioEventResultType::Stopped,it->instance_id,0,ev.seq);
+                            AudioEventResult r(AudioEventResultType::Stopped,instances[idx].instance_id,0,ev.seq);
                             transport->PostResult(r);
                         }
 
-                        instances.erase(it);
+                        instances.Delete(idx,1);
                         break;
                     }
                 }
@@ -287,9 +287,9 @@ namespace hgl::audio
     void AudioEngineThread::FlushResults()
     {
         // 播完检测：非循环实例播放结束 → PlayFinished + 清理
-        for(auto it=instances.begin();it!=instances.end();)
+        for(int idx=0;idx<instances.GetCount();)
         {
-            AudioPlayer *p=it->player;
+            AudioPlayer *p=instances[idx].player;
 
             // 播完判定（双条件，null/无声后端 AL_STOPPED 不可靠）：
             // 1) 播放线程已退出（play_state==None，数据读尽）
@@ -297,7 +297,7 @@ namespace hgl::audio
             const double played=p->GetPlayTime();
             const double total=p->GetTotalTime();
 
-            const bool finished=!it->loop
+            const bool finished=!instances[idx].loop
                                 &&(p->GetPlayState()==PlayState::None
                                    ||(total>0.0&&played>=total-0.05));
 
@@ -305,17 +305,17 @@ namespace hgl::audio
             {
                 if(transport)
                 {
-                    AudioEventResult r(AudioEventResultType::PlayFinished,it->instance_id,0,0);
+                    AudioEventResult r(AudioEventResultType::PlayFinished,instances[idx].instance_id,0,0);
                     transport->PostResult(r);
                 }
 
                 p->StopAndJoin();
                 delete p;
-                it=instances.erase(it);
+                instances.Delete(idx,1);
             }
             else
             {
-                ++it;
+                ++idx;
             }
         }
     }

@@ -9,7 +9,7 @@
 #include<hgl/math/Vector.h>
 #include<hgl/time/Time.h>
 #include"AudioDecode.h"
-#include<string>
+#include<hgl/type/String.h>
 
 namespace hgl::audio
 {
@@ -76,8 +76,8 @@ namespace hgl::audio
 
         int current_bank_id = -1;
         int current_sample_rate = 0;
-        std::string current_soundfont;
-        std::string current_bank_file;
+        AnsiString current_soundfont;
+        AnsiString current_bank_file;
 
         ALenum al_format;                                                                              ///<音频数据格式
         ALsizei sample_rate;                                                                               ///<音频数据采样率

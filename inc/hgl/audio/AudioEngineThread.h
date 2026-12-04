@@ -7,7 +7,7 @@
 #include<hgl/audio/SoundEventManager.h>
 #include<hgl/audio/AudioEngine.h>
 #include<hgl/audio/AudioPlayer.h>
-#include<vector>
+#include<hgl/type/PtrArray.h>
 
 namespace hgl::audio
 {
@@ -48,7 +48,7 @@ namespace hgl::audio
         AudioEngine         engine;         ///< 音频引擎（总线/资源/空间音频）
         SoundEventManager   cues;           ///< Cue 表（事件名 → 配置）
 
-        std::vector<ActiveInstance> instances;  ///< 活跃播放实例
+        hgl::PtrArray<ActiveInstance> instances;  ///< 活跃播放实例
         uint32 next_instance;                   ///< 实例 ID 分配器
         uint32 seq_counter;                     ///< sequence 轮播计数器
 
@@ -73,7 +73,7 @@ namespace hgl::audio
         SoundEventManager &GetCues(){return cues;}
 
         uint32 GetProcessedCount()const{return processed.load(std::memory_order_relaxed);}
-        int    GetActiveInstanceCount()const{return (int)instances.size();}
+        int    GetActiveInstanceCount()const{return instances.GetCount();}
 
         void SetFrameInterval(double sec){frame_interval=sec;}   ///< 帧间隔（默认 0.01）
 
