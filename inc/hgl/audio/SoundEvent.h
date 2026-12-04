@@ -2,7 +2,7 @@
 
 #include<hgl/type/String.h>
 #include<hgl/type/StringList.h>
-#include<vector>
+#include<hgl/type/PtrArray.h>
 
 namespace hgl::audio
 {
@@ -106,7 +106,7 @@ namespace hgl::audio
         bool  loop=false;                       ///< 是否循环
         AudioBusType bus_type=AudioBusType::SFX;///< 分组
 
-        std::vector<RTPCConfig> rtpc;           ///< 实时参数映射表（T2）
+        hgl::PtrArray<RTPCConfig> rtpc;           ///< 实时参数映射表（T2）
 
         SoundEventConfig()=default;
 
@@ -156,7 +156,9 @@ namespace hgl::audio
             rolloff_factor=other.rolloff_factor;
             loop=other.loop;
             bus_type=other.bus_type;
-            rtpc=other.rtpc;
+            rtpc.Resize(other.rtpc.GetCount());
+            for(int i=0;i<other.rtpc.GetCount();i++)
+                rtpc[i]=other.rtpc[i];
         }
     };//struct SoundEventConfig
 }//namespace hgl::audio

@@ -3,7 +3,7 @@
 #include<hgl/type/String.h>
 #include<hgl/type/ValueArray.h>
 #include<hgl/audio/GainEnvelope.h>
-#include<vector>
+#include<hgl/type/PtrArray.h>
 
 namespace hgl::audio
 {
@@ -43,8 +43,8 @@ namespace hgl::audio
 
     private:
 
-        std::vector<Layer> layers;      ///< 音乐层
-        std::vector<State> states;      ///< 状态
+        hgl::ValueArray<Layer> layers;      ///< 音乐层
+        hgl::PtrArray<State> states;      ///< 状态
         int current_state;              ///< 当前状态（-1=无）
 
     public:
@@ -60,8 +60,8 @@ namespace hgl::audio
 
         void Update(double now);                                            ///< 每帧驱动 crossfade
 
-        int   GetLayerCount()const{return (int)layers.size();}
-        int   GetStateCount()const{return (int)states.size();}
+        int   GetLayerCount()const{return layers.GetCount();}
+        int   GetStateCount()const{return states.GetCount();}
         int   GetCurrentState()const{return current_state;}
         float GetLayerGain(int layer)const;                                 ///< 某层当前实际增益
         AudioPlayer *GetLayerPlayer(int layer)const;                        ///< 某层播放器

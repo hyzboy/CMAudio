@@ -35,7 +35,7 @@ namespace hgl::audio
         pos=0.0;
         last_in=0.0f;
         has_last=false;
-        out_buf.clear();
+        out_buf.Clear();
     }
 
     void LinearResampler::Process(const float *in,int count)
@@ -54,7 +54,7 @@ namespace hgl::audio
                 {
                     const float frac=(float)pos;
 
-                    out_buf.push_back(last_in*(1.0f-frac)+in[i]*frac);
+                    out_buf.Add(last_in*(1.0f-frac)+in[i]*frac);
 
                     pos+=step;
                 }
@@ -63,7 +63,7 @@ namespace hgl::audio
             }
             else
             {
-                out_buf.push_back(in[i]);
+                out_buf.Add(in[i]);
 
                 pos=0.0;
             }
@@ -78,12 +78,12 @@ namespace hgl::audio
         if(!out||max_count<=0)
             return 0;
 
-        const int n=(max_count<(int)out_buf.size())?max_count:(int)out_buf.size();
+        const int n=(max_count<out_buf.GetCount())?max_count:out_buf.GetCount();
 
         for(int i=0;i<n;i++)
             out[i]=out_buf[i];
 
-        out_buf.erase(out_buf.begin(),out_buf.begin()+n);
+        out_buf.Delete(0,n);
 
         return n;
     }

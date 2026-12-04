@@ -1,7 +1,8 @@
 ﻿#include<hgl/audio/AudioAnalysis.h>
 
 #include<cmath>
-#include<vector>
+#include<hgl/type/ValueArray.h>
+#include<cstring>
 
 namespace hgl::audio
 {
@@ -141,13 +142,20 @@ namespace hgl::audio
         const int nyquist_bins = n / 2 + 1;
         const int out_bins     = (bin_count < nyquist_bins) ? bin_count : nyquist_bins;
 
-        std::vector<float> re(n, 0.0f);
-        std::vector<float> im(n, 0.0f);
+        ValueArray<float> re;
+        ValueArray<float> im;
+
+        re.Resize(n);
+        im.Resize(n);
+
+        //ValueArray 不清零，等价替代 vector(n,0.0f) 的零初始化
+        std::memset(re.GetData(), 0, (size_t)n * sizeof(float));
+        std::memset(im.GetData(), 0, (size_t)n * sizeof(float));
 
         for(int i = 0; i < count; i++)
             re[i] = samples[i];
 
-        if(!FFT(re.data(), im.data(), n))
+        if(!FFT(re.GetData(), im.GetData(), n))
             return false;
 
         const float inv_n = 1.0f / (float)n;

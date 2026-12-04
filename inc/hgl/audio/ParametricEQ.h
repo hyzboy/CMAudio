@@ -2,7 +2,7 @@
 
 #include<hgl/CoreType.h>
 #include<hgl/audio/BiquadFilter.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -32,8 +32,8 @@ namespace hgl::audio
 
     private:
         float sample_rate;
-        std::vector<Band> bands;
-        std::vector<BiquadFilter> stages;   ///< 与 bands 一一对应的级联段
+        hgl::ValueArray<Band> bands;
+        hgl::ValueArray<BiquadFilter> stages;   ///< 与 bands 一一对应的级联段
 
     public:
         ParametricEQ();

@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -19,7 +19,7 @@ namespace hgl::audio
         double pos;                     ///< 当前输入区间内位置（0..1）
         float last_in;                  ///< 上一输入样本
         bool  has_last;                 ///< 是否有上一样本
-        std::vector<float> out_buf;     ///< 输出 FIFO
+        hgl::ValueArray<float> out_buf;     ///< 输出 FIFO
 
     public:
 

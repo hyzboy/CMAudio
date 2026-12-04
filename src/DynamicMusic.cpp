@@ -21,9 +21,9 @@ namespace hgl::audio
         layer.current_gain=base_gain;
         layer.target_gain=base_gain;
 
-        layers.push_back(layer);
+        layers.Add(layer);
 
-        return (int)layers.size()-1;
+        return layers.GetCount()-1;
     }
 
     int DynamicMusic::AddState(const os_char *name,const float *gains,int count)
@@ -35,20 +35,20 @@ namespace hgl::audio
         for(int i=0;i<count;i++)
             state.gains.Add(gains?gains[i]:1.0f);
 
-        states.push_back(state);
+        states.Add(state);
 
-        return (int)states.size()-1;
+        return states.GetCount()-1;
     }
 
     bool DynamicMusic::SetState(int index,double now,double crossfade)
     {
-        if(index<0||index>=(int)states.size())return false;
+        if(index<0||index>=states.GetCount())return false;
 
         State &state=states[index];
 
         current_state=index;
 
-        const int layer_count=(int)layers.size();
+        const int layer_count=layers.GetCount();
         const int gain_count =state.gains.GetCount();
 
         for(int i=0;i<layer_count;i++)
@@ -81,7 +81,7 @@ namespace hgl::audio
     {
         if(!name)return false;
 
-        for(int i=0;i<(int)states.size();i++)
+        for(int i=0;i<states.GetCount();i++)
         {
             if(states[i].name==OSString(name))
                 return SetState(i,now,crossfade);
@@ -110,14 +110,14 @@ namespace hgl::audio
 
     float DynamicMusic::GetLayerGain(int layer)const
     {
-        if(layer<0||layer>=(int)layers.size())return 0.0f;
+        if(layer<0||layer>=layers.GetCount())return 0.0f;
 
         return layers[layer].current_gain;
     }
 
     AudioPlayer *DynamicMusic::GetLayerPlayer(int layer)const
     {
-        if(layer<0||layer>=(int)layers.size())return nullptr;
+        if(layer<0||layer>=layers.GetCount())return nullptr;
 
         return layers[layer].player;
     }

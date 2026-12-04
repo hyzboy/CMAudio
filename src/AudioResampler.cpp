@@ -1,7 +1,6 @@
 ﻿#include<hgl/audio/AudioResampler.h>
 #include<hgl/log/Log.h>
 #include<hgl/type/String.h>
-#include<hgl/type/StdString.h>
 #include<samplerate.h>
 #include<cmath>
 #include<cstring>
@@ -191,7 +190,7 @@ namespace hgl::audio
         if(result != 0)
         {
             GLogError(OS_TEXT("libsamplerate failed"));
-            GLogError(ToOSString(std::string(src_strerror(result))));
+            GLogError(ToOSString(src_strerror(result)));
             delete[] inputFloat;
             delete[] outputFloat;
             return false;

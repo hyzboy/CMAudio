@@ -2,7 +2,7 @@
 
 #include<hgl/CoreType.h>
 #include<hgl/audio/BiquadFilter.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 
 namespace hgl::audio
 {
@@ -37,7 +37,7 @@ namespace hgl::audio
     {
         struct RingWindow
         {
-            std::vector<float> buf;
+            hgl::ValueArray<float> buf;
             int   cap, pos, filled;
             double sum;
 

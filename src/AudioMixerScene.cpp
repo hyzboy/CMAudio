@@ -1,7 +1,7 @@
 ﻿#include<hgl/audio/AudioMixerScene.h>
 #include<string.h>
 #include<algorithm>
-#include<vector>
+#include<hgl/type/ValueArray.h>
 #include<cstdint>
 
 using namespace openal;
@@ -171,11 +171,14 @@ namespace hgl::audio
                 return;
 
             // 每个声道独立使用一个延迟缓冲
-            std::vector<float> delayBuffer(delay_samples, 0.0f);
+                        ValueArray<float> delayBuffer;
+
+            delayBuffer.Resize((int)delay_samples);
+            memset(delayBuffer.GetData(), 0, (size_t)delay_samples * sizeof(float));
 
             for(uint ch = 0; ch < channels; ch++)
             {
-                std::fill(delayBuffer.begin(), delayBuffer.end(), 0.0f);
+                                memset(delayBuffer.GetData(), 0, (size_t)delay_samples * sizeof(float));
                 uint index = 0;
 
                 for(uint i = ch; i < count; i += channels)

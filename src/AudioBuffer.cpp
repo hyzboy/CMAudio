@@ -8,7 +8,7 @@
 #include<hgl/plugin/PlugIn.h>
 #include"AudioDecode.h"
 
-#include<vector>
+#include<hgl/type/ValueArray.h>
 #include<cstring>
 
 using namespace openal;
@@ -159,7 +159,7 @@ namespace hgl::audio
         if(alLastError())return(loaded=false);
 
         // 应用 buffer 级 EQ（P2）：data 为 const，需复制后原地处理
-        std::vector<char> eq_data;
+        ValueArray<char> eq_data;
 
         if(eq.GetBandCount() > 0)
         {
@@ -170,11 +170,11 @@ namespace hgl::audio
                 eq_info.sample_rate = freq;
                 eq_info.data_size   = size;
 
-                eq_data.resize(size);
-                memcpy(eq_data.data(), data, size);
+                eq_data.Resize((int)size);
+                memcpy(eq_data.GetData(), data, size);
 
-                if(ApplyEQToPCM(eq_data.data(), size, eq_info, eq))
-                    data = eq_data.data();
+                if(ApplyEQToPCM(eq_data.GetData(), size, eq_info, eq))
+                    data = eq_data.GetData();
             }
         }
 

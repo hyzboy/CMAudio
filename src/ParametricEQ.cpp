@@ -16,7 +16,7 @@ namespace hgl::audio
     {
         sample_rate = sr;
 
-        for(size_t i = 0; i < bands.size(); i++)
+        for(int i = 0; i < bands.GetCount(); i++)
             stages[i].Configure(bands[i].type, sr, bands[i].frequency, bands[i].q, bands[i].gain_db);
     }
 
@@ -29,15 +29,15 @@ namespace hgl::audio
         b.q         = q;
         b.gain_db   = gain_db;
 
-        bands.push_back(b);
-        stages.push_back(BiquadFilter(type, sample_rate, frequency, q, gain_db));
+        bands.Add(b);
+        stages.Add(BiquadFilter(type, sample_rate, frequency, q, gain_db));
 
-        return (int)bands.size() - 1;
+        return bands.GetCount() - 1;
     }
 
     bool ParametricEQ::SetBand(int index, BiquadType type, float frequency, float q, float gain_db)
     {
-        if(index < 0 || index >= (int)bands.size())
+        if(index < 0 || index >= bands.GetCount())
             return false;
 
         Band &b = bands[index];
@@ -54,24 +54,24 @@ namespace hgl::audio
 
     bool ParametricEQ::RemoveBand(int index)
     {
-        if(index < 0 || index >= (int)bands.size())
+        if(index < 0 || index >= bands.GetCount())
             return false;
 
-        bands.erase(bands.begin() + index);
-        stages.erase(stages.begin() + index);
+        bands.Delete(index,1);
+        stages.Delete(index,1);
 
         return true;
     }
 
     void ParametricEQ::ClearBands()
     {
-        bands.clear();
-        stages.clear();
+        bands.Clear();
+        stages.Clear();
     }
 
     const ParametricEQ::Band *ParametricEQ::GetBand(int index)const
     {
-        if(index < 0 || index >= (int)bands.size())
+        if(index < 0 || index >= bands.GetCount())
             return nullptr;
 
         return &bands[index];

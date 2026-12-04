@@ -1,7 +1,8 @@
 ﻿#pragma once
 
 #include<hgl/CoreType.h>
-#include<vector>
+#include<hgl/type/ValueArray.h>
+#include<cstring>
 #include<cmath>
 
 namespace hgl::audio
@@ -19,7 +20,7 @@ namespace hgl::audio
     */
     class DelayLine
     {
-        std::vector<float> buffer;
+        hgl::ValueArray<float> buffer;
         int size;
         int write_index;    ///< 指向最后写入的位置
 
@@ -33,7 +34,8 @@ namespace hgl::audio
         void Init(int max_delay_samples)        ///< 分配缓冲（至少 delay+1）
         {
             size = (max_delay_samples > 0) ? max_delay_samples : 1;
-            buffer.assign(size, 0.0f);
+            buffer.Resize(size);
+        std::memset(buffer.GetData(), 0, (size_t)size * sizeof(float));
             write_index = size - 1;             // 首次 Write 前进到 0
         }
 
@@ -41,7 +43,8 @@ namespace hgl::audio
         {
             if(size > 0)
             {
-                buffer.assign(size, 0.0f);
+                buffer.Resize(size);
+        std::memset(buffer.GetData(), 0, (size_t)size * sizeof(float));
                 write_index = size - 1;
             }
         }

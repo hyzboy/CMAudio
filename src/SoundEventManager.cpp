@@ -1,12 +1,10 @@
 ﻿#include<hgl/audio/SoundEventManager.h>
 #include<hgl/audio/AudioEvent.h>
 #include<hgl/utf.h>
-#include<hgl/type/StdString.h>      // ToOSString(std::string)
+#include<hgl/type/String.h>
+#include<hgl/type/ValueArray.h>
+#include<hgl/io/FileInputStream.h>
 
-#include<fstream>
-#include<sstream>
-#include<string>
-#include<vector>
 
 namespace hgl::audio
 {
@@ -27,50 +25,56 @@ namespace hgl::audio
     // ====================================================================
     namespace
     {
-        std::string Trim(const std::string &str)
+        AnsiString Trim(const AnsiString &str)
         {
-            size_t first=str.find_first_not_of(" \t\r\n");
-            if(first==std::string::npos)return "";
-            size_t last=str.find_last_not_of(" \t\r\n");
-            return str.substr(first,last-first+1);
+            return str.Trim();
         }
 
-        std::string Unquote(const std::string &str)
+        AnsiString Unquote(const AnsiString &str)
         {
-            std::string s=Trim(str);
-            if(s.length()>=2&&s[0]=='\"'&&s[s.length()-1]=='\"')
-                return s.substr(1,s.length()-2);
+            const AnsiString s=Trim(str);
+            const int len=s.Length();
+
+            if(len>=2&&s[0]=='\"'&&s[len-1]=='\"')
+                return s.SubString(1,len-2);
+
             return s;
         }
 
-        float ParseFloat(const std::string &value)
+        float ParseFloat(const AnsiString &value)
         {
-            try{return std::stof(Trim(value));}
-            catch(...){return 0.0f;}
+            float result=0.0f;
+            Trim(value).ToFloat(result);
+            return result;
         }
 
-        bool ParseBool(const std::string &value)
+        bool ParseBool(const AnsiString &value)
         {
-            const std::string v=Trim(value);
+            const AnsiString v=Trim(value);
             return v=="true"||v=="1"||v=="yes"||v=="on";
         }
 
-        // 解析字符串数组 ["a.wav", "b.wav"] → 追加到 out
-        void ParseStringArray(const std::string &value,std::vector<std::string> &out)
+        // 解析字符串数组 ["a.wav", "b.wav"] -> 追加到 out
+        void ParseStringArray(const AnsiString &value,OSStringList &out)
         {
-            std::string s=Trim(value);
+            AnsiString s=Trim(value);
+            const int len=s.Length();
 
-            if(s.length()>=2&&s[0]=='['&&s[s.length()-1]==']')
-                s=s.substr(1,s.length()-2);
+            if(len>=2&&s[0]=='['&&s[len-1]==']')
+                s=s.SubString(1,len-2);
 
-            std::stringstream ss(s);
-            std::string item;
+            int start=0;
 
-            while(std::getline(ss,item,','))
+            while(start<=s.Length())
             {
-                std::string u=Unquote(item);
-                if(!u.empty())
-                    out.push_back(u);
+                const int off=s.FindChar(start,',');
+                const int end=(off<0)?s.Length():(start+off);
+                const AnsiString u=Unquote(s.SubString(start,end-start));
+
+                if(!u.IsEmpty())
+                    out.Add(ToOSString(u.c_str()));
+
+                start=end+1;
             }
         }
     }//namespace
@@ -197,12 +201,28 @@ namespace hgl::audio
     {
         if(!filename||!(*filename))return false;
 
-        std::ifstream file(filename);
-        if(!file.is_open())return false;
+        io::OpenFileInputStream fis(ToOSString(filename));
+        if(!fis)return false;
 
-        std::string line;
-        std::string current_event;
-        std::string current_snapshot;
+        const int64 file_size=fis->GetSize();
+        if(file_size<=0)return false;
+
+        hgl::ValueArray<char> raw;
+        raw.Resize((int)file_size+1);
+
+        const int64 read_bytes=fis->Read(raw.GetData(),file_size);
+        if(read_bytes<=0)return false;
+
+        const char *text=raw.GetData();
+        const int total=(int)read_bytes;
+
+        // 跳过 UTF-8 BOM
+        int line_pos=(total>=3&&(unsigned char)text[0]==0xEF&&(unsigned char)text[1]==0xBB
+                      &&(unsigned char)text[2]==0xBF)?3:0;
+
+        AnsiString line;
+        AnsiString current_event;
+        AnsiString current_snapshot;
         SoundEventConfig current_config;
         SnapshotConfig current_snapshot_config;
         bool in_event=false;
@@ -213,29 +233,35 @@ namespace hgl::audio
 
         int loaded=0;
 
-        while(std::getline(file,line))
+        while(line_pos<=total)
         {
-            line=Trim(line);
+            int nl=-1;
+            for(int i=line_pos;i<total;i++){if(text[i]=='\n'){nl=i;break;}}
 
-            if(line.empty()||line[0]=='#')continue;
+            line=AnsiString(text+line_pos,((nl<0)?total:nl)-line_pos);
+            line_pos=(nl<0)?(total+1):(nl+1);
+
+            line=line.Trim();
+
+            if(line.IsEmpty()||line[0]=='#')continue;
 
             // 段头：[[数组表]] 或 [表]
             if(line[0]=='[')
             {
-                const bool is_array=(line.size()>=2&&line[1]=='[');
-                std::string section;
+                const bool is_array=(line.Length()>=2&&line[1]=='[');
+                AnsiString section;
 
                 if(is_array)
-                    section=line.substr(2,line.length()-4);     // 去掉 [[ ]]
+                    section=line.SubString(2,line.Length()-4);     // 去掉 [[ ]]
                 else
-                    section=line.substr(1,line.length()-2);     // 去掉 [ ]
+                    section=line.SubString(1,line.Length()-2);     // 去掉 [ ]
 
                 // RTPC 数组表 [[event.xxx.rtpc]]：属于当前事件，不退出事件上下文
-                if(is_array&&section.rfind("event.",0)==0&&section.find(".rtpc")!=std::string::npos&&in_event)
+                if(is_array&&section.StartsWith("event.")&&section.FindString(AnsiString(".rtpc"))>=0&&in_event)
                 {
                     // 保存上一个 rtpc（若已有）
                     if(!current_rtpc.param.IsEmpty())
-                        current_config.rtpc.push_back(current_rtpc);
+                        current_config.rtpc.Add(current_rtpc);
 
                     current_rtpc=RTPCConfig();
                     in_rtpc=true;
@@ -243,26 +269,29 @@ namespace hgl::audio
                 }
 
                 // 普通段头：保存上一个事件
-                if(in_event&&!current_event.empty())
+                if(in_event&&!current_event.IsEmpty())
                 {
                     // flush 当前 rtpc
                     if(in_rtpc&&!current_rtpc.param.IsEmpty())
-                        current_config.rtpc.push_back(current_rtpc);
+                        current_config.rtpc.Add(current_rtpc);
 
-                    AddEvent(ToOSString(current_event).c_str(),current_config);
+                    AddEvent(ToOSString(current_event.c_str()).c_str(),current_config);
                     ++loaded;
                 }
 
                 // 快照 bus_gain 子段：不保存上一个快照（续写当前快照）
-                const bool is_bus_gain_sub=(!is_array&&section.rfind("snapshots.",0)==0
-                                            &&section.find(".bus_gain")!=std::string::npos
-                                            &&!current_snapshot.empty()
-                                            &&section.substr(10,section.length()-10-9)==current_snapshot);
+                const AnsiString gain_scope=(section.Length()>=19)?section.SubString(10,section.Length()-19)
+                                                                  :section.SubString(10);
+
+                const bool is_bus_gain_sub=(!is_array&&section.StartsWith("snapshots.")
+                                            &&section.FindString(AnsiString(".bus_gain"))>=0
+                                            &&!current_snapshot.IsEmpty()
+                                            &&gain_scope==current_snapshot);
 
                 // 保存上一个快照（bus_gain 子段除外）
-                if(!is_bus_gain_sub&&in_snapshot&&!current_snapshot.empty())
+                if(!is_bus_gain_sub&&in_snapshot&&!current_snapshot.IsEmpty())
                 {
-                    AddSnapshot(ToOSString(current_snapshot).c_str(),current_snapshot_config);
+                    AddSnapshot(ToOSString(current_snapshot.c_str()).c_str(),current_snapshot_config);
                     ++loaded;
                 }
 
@@ -272,22 +301,22 @@ namespace hgl::audio
                 in_rtpc=false;
 
                 // 事件段 [event.xxx]
-                if(section.rfind("event.",0)==0)
+                if(section.StartsWith("event."))
                 {
-                    current_event=section.substr(6);
+                    current_event=section.SubString(6);
                     current_config=SoundEventConfig();
                     in_event=true;
                 }
                 // 快照段 [snapshots.xxx] 或 [snapshots.xxx.bus_gain]
-                else if(section.rfind("snapshots.",0)==0)
+                else if(section.StartsWith("snapshots."))
                 {
-                    std::string sub=section.substr(10);     // 去掉 "snapshots."
+                    AnsiString sub=section.SubString(10);     // 去掉 "snapshots."
 
-                    const bool is_bus_gain=(sub.size()>=9&&sub.compare(sub.size()-9,9,".bus_gain")==0);
+                    const bool is_bus_gain=(sub.Length()>=9&&sub.EndsWith(".bus_gain"));
 
                     if(is_bus_gain)     // 以 .bus_gain 结尾
                     {
-                        current_snapshot=sub.substr(0,sub.size()-9);
+                        current_snapshot=sub.SubString(0,sub.Length()-9);
                         in_snapshot=true;
                         in_snapshot_gain=true;
                     }
@@ -302,11 +331,11 @@ namespace hgl::audio
                 continue;
             }
 
-            size_t eq=line.find('=');
-            if(eq==std::string::npos)continue;
+            const int eq=line.FindChar('=');
+            if(eq<0)continue;
 
-            const std::string key=Trim(line.substr(0,eq));
-            const std::string value=Trim(line.substr(eq+1));
+            const AnsiString key=line.SubString(0,eq).Trim();
+            const AnsiString value=line.SubString(eq+1).Trim();
 
             // 快照总线增益行：Music = -6.0
             if(in_snapshot_gain)
@@ -318,7 +347,7 @@ namespace hgl::audio
             // RTPC 字段
             if(in_rtpc)
             {
-                if     (key=="param")     current_rtpc.param=ToOSString(Unquote(value));
+                if     (key=="param")     current_rtpc.param=ToOSString(Unquote(value).c_str());
                 else if(key=="min")       current_rtpc.min=ParseFloat(value);
                 else if(key=="max")       current_rtpc.max=ParseFloat(value);
                 else if(key=="target")    current_rtpc.target=RTPCTargetFromString(Unquote(value).c_str());
@@ -330,10 +359,10 @@ namespace hgl::audio
 
             if(!in_event)continue;
 
-            if     (key=="file")            current_config.files.Add(ToOSString(Unquote(value)));
-            else if(key=="files")           { std::vector<std::string> arr; ParseStringArray(value,arr); for(auto &s:arr) current_config.files.Add(ToOSString(s)); }
-            else if(key=="sequence")        { std::vector<std::string> arr; ParseStringArray(value,arr); for(auto &s:arr) current_config.sequence.Add(ToOSString(s)); }
-            else if(key=="children")        { std::vector<std::string> arr; ParseStringArray(value,arr); for(auto &s:arr) current_config.children.Add(ToOSString(s)); }
+            if     (key=="file")            current_config.files.Add(ToOSString(Unquote(value).c_str()));
+            else if(key=="files")           ParseStringArray(value,current_config.files);
+            else if(key=="sequence")        ParseStringArray(value,current_config.sequence);
+            else if(key=="children")        ParseStringArray(value,current_config.children);
             else if(key=="min_gain")        current_config.min_gain=ParseFloat(value);
             else if(key=="max_gain")        current_config.max_gain=ParseFloat(value);
             else if(key=="min_pitch")       current_config.min_pitch=ParseFloat(value);
@@ -347,24 +376,22 @@ namespace hgl::audio
         }
 
         // 保存最后一个事件
-        if(in_event&&!current_event.empty())
+        if(in_event&&!current_event.IsEmpty())
         {
             // flush 当前 rtpc
             if(in_rtpc&&!current_rtpc.param.IsEmpty())
-                current_config.rtpc.push_back(current_rtpc);
+                current_config.rtpc.Add(current_rtpc);
 
-            AddEvent(ToOSString(current_event).c_str(),current_config);
+            AddEvent(ToOSString(current_event.c_str()).c_str(),current_config);
             ++loaded;
         }
 
         // 保存最后一个快照
-        if(in_snapshot&&!current_snapshot.empty())
+        if(in_snapshot&&!current_snapshot.IsEmpty())
         {
-            AddSnapshot(ToOSString(current_snapshot).c_str(),current_snapshot_config);
+            AddSnapshot(ToOSString(current_snapshot.c_str()).c_str(),current_snapshot_config);
             ++loaded;
         }
-
-        file.close();
 
         return loaded>0;
     }

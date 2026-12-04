@@ -4,6 +4,7 @@
 #include<hgl/audio/Gain.h>
 
 #include<cmath>
+#include<cstring>
 
 namespace hgl::audio
 {
@@ -63,7 +64,8 @@ namespace hgl::audio
     void LoudnessMeter::RingWindow::Init(int capacity)
     {
         cap    = capacity;
-        buf.assign(cap, 0.0f);
+        buf.Resize(cap);
+            std::memset(buf.GetData(),0,(size_t)cap*sizeof(float));
         pos    = 0;
         filled = 0;
         sum    = 0.0;
