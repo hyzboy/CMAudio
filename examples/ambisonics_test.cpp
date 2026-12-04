@@ -4,9 +4,9 @@
 // 3) AmbisonicOrientationProcessor 声场旋转（90°）
 // 4) AmbisonicShelfFilter 心理声学校准（DC 通过/高频增益）
 // 5) AmbisonicBinauralizer 双耳化（mock HRIR：单位脉冲 → 输出=输入）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
-#include <vector>
+#include <hgl/type/ValueArray.h>
 #include <hgl/audio/Ambisonics/AmbisonicSource.h>
 #include <hgl/audio/Ambisonics/AmbisonicDecoder.h>
 #include <hgl/audio/Ambisonics/AmbisonicOrientationProcessor.h>
@@ -20,7 +20,7 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
@@ -52,10 +52,10 @@ public:
 
 int main()
 {
-    std::cout << "== Ambisonics Test (R2: 移植验证) ==" << std::endl;
+    hgl::audio::DemoOut() << "== Ambisonics Test (R2: 移植验证) ==" << hgl::audio::DemoEndl;
 
     // ---- 1. 球谐编码系数 ----
-    std::cout << "[1] AmbisonicSource 编码系数（SN3D/ACN）" << std::endl;
+    hgl::audio::DemoOut() << "[1] AmbisonicSource 编码系数（SN3D/ACN）" << hgl::audio::DemoEndl;
     {
         AmbisonicSource source;
         Check("Configure 1 阶 3D", source.Configure(1, true));
@@ -89,7 +89,7 @@ int main()
     }
 
     // ---- 2. 解码器 5.1 ----
-    std::cout << "[2] AmbisonicDecoder 5.1 解码" << std::endl;
+    hgl::audio::DemoOut() << "[2] AmbisonicDecoder 5.1 解码" << hgl::audio::DemoEndl;
     {
         AmbisonicDecoder decoder;
         Check("Configure 5.1", decoder.Configure(1, true, SpeakersPreset::Surround_5_1));
@@ -116,7 +116,7 @@ int main()
     }
 
     // ---- 3. 声场旋转 ----
-    std::cout << "[3] AmbisonicOrientationProcessor 旋转" << std::endl;
+    hgl::audio::DemoOut() << "[3] AmbisonicOrientationProcessor 旋转" << hgl::audio::DemoEndl;
     {
         // 编码正前方声源 → X=1, Y=0
         AmbisonicSource source;
@@ -144,7 +144,7 @@ int main()
     }
 
     // ---- 4. 心理声学校准滤波 ----
-    std::cout << "[4] AmbisonicShelfFilter" << std::endl;
+    hgl::audio::DemoOut() << "[4] AmbisonicShelfFilter" << hgl::audio::DemoEndl;
     {
         AmbisonicShelfFilter shelf;
         Check("Configure 1 阶", shelf.Configure(1, true, 128, 48000));
@@ -159,12 +159,12 @@ int main()
         Check("DC 通过（W 通道≈1）", AlmostEq(bf.GetSample((int)BFormatChannel::W, 100), 1.0f, 1e-2f));
 
         // max-rE 增益：3D 1 阶的 0 阶增益 ≈ 1.0
-        std::vector<float> gains = shelf.GetMaxReGains();
-        Check("max-rE 增益数 = order+1", gains.size() == 2);
+        const hgl::ValueArray<float> &gains = shelf.GetMaxReGains();
+        Check("max-rE 增益数 = order+1", gains.GetCount() == 2);
     }
 
     // ---- 5. 双耳化（mock HRIR）----
-    std::cout << "[5] AmbisonicBinauralizer（mock HRIR）" << std::endl;
+    hgl::audio::DemoOut() << "[5] AmbisonicBinauralizer（mock HRIR）" << hgl::audio::DemoEndl;
     {
         MockHRIRSphere hrir(64);
         AmbisonicBinauralizer binaural;
@@ -194,6 +194,6 @@ int main()
         Check("左右耳输出相似（正前方对称）", AlmostEq(out[0][0], out[1][0], 1e-2f));
     }
 
-    std::cout << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << std::endl;
+    hgl::audio::DemoOut() << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << hgl::audio::DemoEndl;
     return failed ? 1 : 0;
 }

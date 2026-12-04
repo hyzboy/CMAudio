@@ -3,7 +3,7 @@
 // 2) 盒检测（内/外/边界）
 // 3) Sabine RT60（尺寸/材质对混响时间的影响）
 // 4) 混响参数映射（AudioReverbParams）
-#include <iostream>
+#include "DemoConsole.h"
 #include <cmath>
 #include <hgl/audio/Room.h>
 
@@ -14,16 +14,16 @@ static int failed = 0;
 
 static void Check(const char *name, bool cond)
 {
-    std::cout << (cond ? "  [PASS] " : "  [FAIL] ") << name << std::endl;
+    hgl::audio::DemoOut() << (cond ? "  [PASS] " : "  [FAIL] ") << name << hgl::audio::DemoEndl;
     if(!cond) ++failed;
 }
 
 int main()
 {
-    std::cout << "== Room Test (R4: 回响环境系统) ==" << std::endl;
+    hgl::audio::DemoOut() << "== Room Test (R4: 回响环境系统) ==" << hgl::audio::DemoEndl;
 
     // ---- 1. 材质与反射系数 ----
-    std::cout << "[1] 材质吸声/反射系数" << std::endl;
+    hgl::audio::DemoOut() << "[1] 材质吸声/反射系数" << hgl::audio::DemoEndl;
     {
         RoomWallMaterial concrete(RoomWallMaterialType::ConcreteUnpainted);
         RoomWallMaterial foam(RoomWallMaterialType::FoamPanel);
@@ -45,7 +45,7 @@ int main()
     }
 
     // ---- 2. 盒检测 ----
-    std::cout << "[2] 室内检测" << std::endl;
+    hgl::audio::DemoOut() << "[2] 室内检测" << hgl::audio::DemoEndl;
     {
         Room room(Vec3{0,0,0}, Vec3{5,3,2.5f});
 
@@ -60,7 +60,7 @@ int main()
     }
 
     // ---- 3. Sabine RT60 ----
-    std::cout << "[3] RT60（Sabine）" << std::endl;
+    hgl::audio::DemoOut() << "[3] RT60（Sabine）" << hgl::audio::DemoEndl;
     {
         RoomWallMaterial concrete(RoomWallMaterialType::ConcreteUnpainted);
         RoomWallMaterial foam(RoomWallMaterialType::FoamPanel);
@@ -74,7 +74,7 @@ int main()
         room.SetAllWallMaterials(foam);
         const float rt60_foam = room.GetRT60();
 
-        std::cout << "    RT60(混凝土)=" << rt60_concrete << "s  RT60(泡沫板)=" << rt60_foam << "s" << std::endl;
+        hgl::audio::DemoOut() << "    RT60(混凝土)=" << rt60_concrete << "s  RT60(泡沫板)=" << rt60_foam << "s" << hgl::audio::DemoEndl;
         Check("混凝土 RT60 合理（1-10s）", rt60_concrete > 1.0f && rt60_concrete < 10.0f);
         Check("泡沫板 RT60 短（<1s）", rt60_foam < 1.0f);
         Check("混凝土 RT60 > 泡沫板 RT60", rt60_concrete > rt60_foam*3.0f);
@@ -89,7 +89,7 @@ int main()
     }
 
     // ---- 4. 混响参数映射 ----
-    std::cout << "[4] 房间 → 混响参数" << std::endl;
+    hgl::audio::DemoOut() << "[4] 房间 → 混响参数" << hgl::audio::DemoEndl;
     {
         RoomWallMaterial concrete(RoomWallMaterialType::ConcreteUnpainted);
         Room room(Vec3{0,0,0}, Vec3{5,3,2.5f});
@@ -111,6 +111,6 @@ int main()
         Check("硬表面后期混响 > 软表面", p.LateReverbGain > p_soft.LateReverbGain);
     }
 
-    std::cout << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << std::endl;
+    hgl::audio::DemoOut() << "== 结果: " << (failed ? "FAILED" : "ALL PASSED") << " (" << failed << " failures) ==" << hgl::audio::DemoEndl;
     return failed ? 1 : 0;
 }

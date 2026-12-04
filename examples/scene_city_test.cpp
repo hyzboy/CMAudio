@@ -1,7 +1,9 @@
 ﻿// AudioMixerScene City Scene Test
 // Loads city_scene.toml configuration and generates a mixed urban environment
-#include <iostream>
-#include <map>
+#include "DemoConsole.h"
+#include <hgl/type/ValueArray.h>
+#include <hgl/type/StringList.h>
+#include <hgl/utf.h>
 #include <hgl/audio/AudioMixerScene.h>
 #include "AudioMixerSceneConfig.h"
 #include "WavReader.h"
@@ -10,129 +12,147 @@
 using namespace hgl;
 using namespace hgl::audio;
 
+// 以 wav 文件名为键去重：names 与各 wav* 数组按下标一一对应
+static int FindWavIndex(const AnsiStringList &names, const AnsiString &file)
+{
+    for (int i = 0; i < names.GetCount(); ++i)
+        if (names[i] == file)
+            return i;
+    return -1;
+}
+
+static void FreeWavCache(hgl::ValueArray<void*> &data)
+{
+    for (int i = 0; i < data.GetCount(); ++i)
+        free(data[i]);
+    data.Clear();
+}
+
 int main(int argc, char** argv)
 {
     const char* configFile = (argc > 1) ? argv[1] : "configs/city_scene.toml";
     const char* outputFile = (argc > 2) ? argv[2] : "output_city_scene.wav";
 
-    std::cout << "AudioMixerScene City Scene Test" << std::endl;
-    std::cout << "==========================" << std::endl;
-    std::cout << "Config: " << configFile << std::endl;
-    std::cout << "Output: " << outputFile << std::endl << std::endl;
+    hgl::audio::DemoOut() << "AudioMixerScene City Scene Test" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "==========================" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "Config: " << configFile << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "Output: " << outputFile << hgl::audio::DemoEndl << hgl::audio::DemoEndl;
 
     // Load TOML configuration
     SceneConfigData config;
     if (!AudioMixerSceneConfig::Load(configFile, config))
     {
-        std::cerr << "Error: Failed to load configuration file" << std::endl;
+        hgl::audio::DemoErr() << "Error: Failed to load configuration file" << hgl::audio::DemoEndl;
         return 1;
     }
 
-    std::cout << "Configuration loaded:" << std::endl;
-    std::cout << "  Duration: " << config.duration << " seconds" << std::endl;
-    std::cout << "  Output: " << config.output.info.sample_rate << " Hz, ";
-    std::cout << (config.output.info.bits_per_sample == 16 ? "MONO16" : "MONO8") << std::endl;
-    std::cout << "  Sources: " << config.sources.size() << std::endl << std::endl;
+    hgl::audio::DemoOut() << "Configuration loaded:" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "  Duration: " << config.duration << " seconds" << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "  Output: " << config.output.info.sample_rate << " Hz, ";
+    hgl::audio::DemoOut() << (config.output.info.bits_per_sample == 16 ? "MONO16" : "MONO8") << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << "  Sources: " << config.sources.GetCount() << hgl::audio::DemoEndl << hgl::audio::DemoEndl;
 
     // Load all WAV files
-    std::map<std::string, void*> wavData;
-    std::map<std::string, uint> wavSize;
-    std::map<std::string, openal::ALenum> wavFormat;
-    std::map<std::string, uint> wavSampleRate;
+    AnsiStringList wavNames;
+    hgl::ValueArray<void*> wavData;
+    hgl::ValueArray<uint> wavSize;
+    hgl::ValueArray<openal::ALenum> wavFormat;
+    hgl::ValueArray<uint> wavSampleRate;
 
-    std::cout << "Loading WAV files:" << std::endl;
-    for (const auto& source : config.sources)
+    hgl::audio::DemoOut() << "Loading WAV files:" << hgl::audio::DemoEndl;
+    for (int s = 0; s < config.sources.GetCount(); ++s)
     {
+        const SceneConfigData::SourceConfig* source = config.sources[s];
+
+        if (FindWavIndex(wavNames, source->wavFile) >= 0)
+            continue;
+
         openal::ALenum format;
         void* data;
         uint data_size;
         uint sample_rate;
 
-        std::cout << "  " << source.wavFile << "... ";
-        if (!WavReader::Load(source.wavFile.c_str(), &format, &data, &data_size, &sample_rate))
+        hgl::audio::DemoOut() << "  " << source->wavFile << "... ";
+        if (!WavReader::Load(source->wavFile.c_str(), &format, &data, &data_size, &sample_rate))
         {
-            std::cerr << "FAILED" << std::endl;
-            std::cerr << "Error: Failed to load " << source.wavFile << std::endl;
+            hgl::audio::DemoErr() << "FAILED" << hgl::audio::DemoEndl;
+            hgl::audio::DemoErr() << "Error: Failed to load " << source->wavFile << hgl::audio::DemoEndl;
 
-            // Cleanup already loaded files
-            for (auto& pair : wavData)
-                free(pair.second);
+            // Cleanup already loaded files（WavReader 用 malloc 分配，配对 free）
+            FreeWavCache(wavData);
 
             return 1;
         }
 
-        wavData[source.wavFile] = data;
-        wavSize[source.wavFile] = data_size;
-        wavFormat[source.wavFile] = format;
-        wavSampleRate[source.wavFile] = sample_rate;
+        wavNames.Add(source->wavFile);
+        wavData.Add(data);
+        wavSize.Add(data_size);
+        wavFormat.Add(format);
+        wavSampleRate.Add(sample_rate);
 
-        std::cout << "OK (" << data_size << " bytes, " << sample_rate << " Hz)" << std::endl;
+        hgl::audio::DemoOut() << "OK (" << data_size << " bytes, " << sample_rate << " Hz)" << hgl::audio::DemoEndl;
     }
 
     // Create AudioMixerScene
     AudioMixerScene scene;
     scene.SetOutputFormat(config.output.info);
 
-    std::cout << std::endl << "Configuring sources:" << std::endl;
-    for (const auto& source : config.sources)
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl << "Configuring sources:" << hgl::audio::DemoEndl;
+    for (int s = 0; s < config.sources.GetCount(); ++s)
     {
+        const SceneConfigData::SourceConfig* source = config.sources[s];
+        const int idx = FindWavIndex(wavNames, source->wavFile);
+
         AudioMixerSourceConfig srcConfig;
-        srcConfig.data = wavData[source.wavFile];
-        srcConfig.info.data_size = wavSize[source.wavFile];
-        srcConfig.info.channels = (wavFormat[source.wavFile] == AL_FORMAT_STEREO16 || wavFormat[source.wavFile] == AL_FORMAT_STEREO8 || wavFormat[source.wavFile] == AL_FORMAT_STEREO_FLOAT32) ? 2 : 1;
-        srcConfig.info.bits_per_sample = (wavFormat[source.wavFile] == AL_FORMAT_MONO8 || wavFormat[source.wavFile] == AL_FORMAT_STEREO8) ? 8 : 16;
-        srcConfig.info.is_float = (wavFormat[source.wavFile] == AL_FORMAT_MONO_FLOAT32 || wavFormat[source.wavFile] == AL_FORMAT_STEREO_FLOAT32);
-        srcConfig.info.sample_rate = wavSampleRate[source.wavFile];
-        srcConfig.min_count = source.min_count;
-        srcConfig.max_count = source.max_count;
-        srcConfig.min_interval = source.min_interval;
-        srcConfig.max_interval = source.max_interval;
-        srcConfig.min_volume = source.min_volume;
-        srcConfig.max_volume = source.max_volume;
-        srcConfig.min_pitch = source.min_pitch;
-        srcConfig.max_pitch = source.max_pitch;
+        srcConfig.data = wavData[idx];
+        srcConfig.info.data_size = wavSize[idx];
+        srcConfig.info.channels = (wavFormat[idx] == AL_FORMAT_STEREO16 || wavFormat[idx] == AL_FORMAT_STEREO8 || wavFormat[idx] == AL_FORMAT_STEREO_FLOAT32) ? 2 : 1;
+        srcConfig.info.bits_per_sample = (wavFormat[idx] == AL_FORMAT_MONO8 || wavFormat[idx] == AL_FORMAT_STEREO8) ? 8 : 16;
+        srcConfig.info.is_float = (wavFormat[idx] == AL_FORMAT_MONO_FLOAT32 || wavFormat[idx] == AL_FORMAT_STEREO_FLOAT32);
+        srcConfig.info.sample_rate = wavSampleRate[idx];
+        srcConfig.min_count = source->min_count;
+        srcConfig.max_count = source->max_count;
+        srcConfig.min_interval = source->min_interval;
+        srcConfig.max_interval = source->max_interval;
+        srcConfig.min_volume = source->min_volume;
+        srcConfig.max_volume = source->max_volume;
+        srcConfig.min_pitch = source->min_pitch;
+        srcConfig.max_pitch = source->max_pitch;
 
-        // Convert name to UTF-16
-        std::u16string u16name;
-        for (char c : source.name)
-            u16name.push_back((char16_t)c);
+        // 名称转平台字符串（Windows 下为 UTF-16）
+        scene.AddSource(ToOSString(source->name.c_str()), srcConfig);
 
-        scene.AddSource((const os_char*)u16name.c_str(), srcConfig);
-
-        std::cout << "  " << source.name << ": ";
-        std::cout << source.min_count << "-" << source.max_count << " instances, ";
-        std::cout << "volume " << source.min_volume << "-" << source.max_volume << ", ";
-        std::cout << "pitch " << source.min_pitch << "-" << source.max_pitch << std::endl;
+        hgl::audio::DemoOut() << "  " << source->name << ": ";
+        hgl::audio::DemoOut() << source->min_count << "-" << source->max_count << " instances, ";
+        hgl::audio::DemoOut() << "volume " << source->min_volume << "-" << source->max_volume << ", ";
+        hgl::audio::DemoOut() << "pitch " << source->min_pitch << "-" << source->max_pitch << hgl::audio::DemoEndl;
     }
 
     // Generate scene
     void* outputData;
     uint outputSize;
 
-    std::cout << std::endl << "Generating scene (" << config.duration << " seconds)..." << std::endl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl << "Generating scene (" << config.duration << " seconds)..." << hgl::audio::DemoEndl;
     if (!scene.GenerateScene(&outputData, &outputSize, config.duration))
     {
-        std::cerr << "Error: Failed to generate scene" << std::endl;
+        hgl::audio::DemoErr() << "Error: Failed to generate scene" << hgl::audio::DemoEndl;
 
         // Cleanup
-        for (auto& pair : wavData)
-            free(pair.second);
+        FreeWavCache(wavData);
 
         return 1;
     }
 
-    std::cout << "Generated: " << outputSize << " bytes" << std::endl;
+    hgl::audio::DemoOut() << "Generated: " << outputSize << " bytes" << hgl::audio::DemoEndl;
 
     // Write output WAV file
     WavWriter writer;
     if (!writer.Open(outputFile, openal::ToOpenALFormat(config.output.info), config.output.info.sample_rate))
     {
-        std::cerr << "Error: Failed to create output file" << std::endl;
-        delete[] (char*)outputData;
+        hgl::audio::DemoErr() << "Error: Failed to create output file" << hgl::audio::DemoEndl;
 
-        // Cleanup
-        for (auto& pair : wavData)
-            free(pair.second);
+        // outputData 由 AudioMixerScene 内存池持有，禁止释放
+        FreeWavCache(wavData);
 
         return 1;
     }
@@ -140,13 +160,11 @@ int main(int argc, char** argv)
     writer.Write(outputData, outputSize);
     writer.Close();
 
-    std::cout << "Output written to: " << outputFile << std::endl;
-    std::cout << std::endl << "Test completed successfully!" << std::endl;
+    hgl::audio::DemoOut() << "Output written to: " << outputFile << hgl::audio::DemoEndl;
+    hgl::audio::DemoOut() << hgl::audio::DemoEndl << "Test completed successfully!" << hgl::audio::DemoEndl;
 
-    // Cleanup
-    delete[] (char*)outputData;
-    for (auto& pair : wavData)
-        free(pair.second);
+    // Cleanup（只释放 WavReader 的 malloc 缓冲）
+    FreeWavCache(wavData);
 
     return 0;
 }
